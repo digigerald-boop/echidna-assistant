@@ -1,4 +1,4 @@
-const STATIC_CACHE = 'echidna-static-v3';
+const STATIC_CACHE = 'echidna-static-v4';
 const IMAGE_CACHE = 'echidna-images-v1';
 
 // Core shell only — scene/outfit images are intentionally NOT precached
@@ -6,11 +6,11 @@ const IMAGE_CACHE = 'echidna-images-v1';
 const STATIC_SHELL = [
   '/',
   '/manifest.json',
-  '/css/style.css?v=20261223b',
-  '/js/wardrobe.js?v=20261223b',
-  '/js/calendar.js?v=20261223b',
-  '/js/app.js?v=20261223b',
-  '/assets/firebase-client.js?v=20261223b',
+  '/css/style.css?v=20261223c',
+  '/js/wardrobe.js?v=20261223c',
+  '/js/calendar.js?v=20261223c',
+  '/js/app.js?v=20261223c',
+  '/assets/firebase-client.js?v=20261223c',
   '/data/greetings.json',
   '/data/outfits.json',
   '/images/icons/app_icon_192.png'

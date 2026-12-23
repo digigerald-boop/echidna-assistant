@@ -14,6 +14,20 @@ const FALLBACK_MODELS = [
   'gemini-helium',
   'gemini-4-hydrogen'
 ];
+const TTS_FALLBACK_MODELS = [
+  'gemini-3.8-flash-lite-tts',
+  'gemini-3.8-flash-tts',
+  'gemini-2.5-flash-preview-tts'
+];
+const ALLOWED_TTS_VOICES = new Set([
+  'Leda',
+  'Vindemiatrix',
+  'Aoede',
+  'Zephyr',
+  'Sulafat',
+  'Despina',
+  'Kore'
+]);
 const MODEL_ID_REGEX = /^[a-zA-Z0-9._-]{1,64}$/;
 const MAX_BODY_BYTES = 256 * 1024;
 
@@ -399,6 +413,188 @@ async function handleApiChat(req, res) {
   );
 }
 
+function extractInlineAudio(jsonRes) {
+  const parts = jsonRes?.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts)) return null;
+  for (const part of parts) {
+    const inline = part?.inlineData || part?.inline_data;
+    if (inline && typeof inline.data === 'string' && inline.data.length > 0) {
+      return {
+        audioBase64: inline.data,
+        mimeType: inline.mimeType || inline.mime_type || 'audio/wav'
+      };
+    }
+  }
+  return null;
+}
+
+async function handleApiTts(req, res) {
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    return sendJson(res, 503, {
+      error: 'SERVER_GEMINI_KEY_NOT_CONFIGURED',
+      message: '伺服器尚未設定 GEMINI_API_KEY，將改用本機金鑰或瀏覽器語音。'
+    });
+  }
+
+  const authHeader = req.headers.authorization || '';
+  if (!authHeader.startsWith('Bearer ')) {
+    return sendJson(res, 401, {
+      error: 'UNAUTHENTICATED',
+      message: '請先登入 Google 帳號後再使用雲端語音代理。'
+    });
+  }
+
+  const idToken = authHeader.slice(7).trim();
+  if (!idToken) {
+    return sendJson(res, 401, {
+      error: 'UNAUTHENTICATED',
+      message: '缺少有效的登入憑證。'
+    });
+  }
+
+  try {
+    await verifyFirebaseIdToken(idToken);
+  } catch (_err) {
+    return sendJson(res, 401, {
+      error: 'INVALID_TOKEN',
+      message: '登入憑證已失效，請重新登入後再試。'
+    });
+  }
+
+  let body;
+  try {
+    body = await readJsonBody(req);
+  } catch (err) {
+    return sendJson(res, err.statusCode || 400, {
+      error: 'BAD_REQUEST',
+      message: err.message
+    });
+  }
+
+  const text = typeof body.text === 'string' ? body.text.trim().slice(0, 1000) : '';
+  if (!text) {
+    return sendJson(res, 400, {
+      error: 'INVALID_TEXT',
+      message: '語音文字不可為空。'
+    });
+  }
+
+  const voice = ALLOWED_TTS_VOICES.has(body.voice) ? body.voice : 'Leda';
+  const style = typeof body.style === 'string' ? body.style.trim().slice(0, 300) : '';
+
+  let lastStatus = 502;
+  let lastMessage = 'Gemini 語音模型暫時忙碌';
+
+  for (let i = 0; i < TTS_FALLBACK_MODELS.length; i++) {
+    const candidateModel = TTS_FALLBACK_MODELS[i];
+    const isLegacy25 = candidateModel.startsWith('gemini-2.5-');
+    const payloads = isLegacy25
+      ? [
+          {
+            contents: [{ role: 'user', parts: [{ text }] }],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } }
+              }
+            }
+          }
+        ]
+      : [
+          {
+            contents: [
+              {
+                role: 'user',
+                parts: [
+                  {
+                    text,
+                    ...(style ? { speechMetadata: { style } } : {})
+                  }
+                ]
+              }
+            ],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                languageCode: 'ja-JP',
+                voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } }
+              }
+            }
+          },
+          {
+            contents: [{ role: 'user', parts: [{ text }] }],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } }
+              }
+            }
+          }
+        ];
+
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent`;
+
+    for (let pIdx = 0; pIdx < payloads.length; pIdx++) {
+      try {
+        const upstream = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey
+          },
+          body: JSON.stringify(payloads[pIdx])
+        });
+        const jsonRes = await upstream.json().catch(() => ({}));
+        if (upstream.ok) {
+          const audio = extractInlineAudio(jsonRes);
+          if (audio) {
+            return sendJson(res, 200, {
+              ok: true,
+              usedModel: candidateModel,
+              mimeType: audio.mimeType,
+              audioBase64: audio.audioBase64
+            });
+          }
+          lastStatus = 502;
+          lastMessage = '語音模型未回傳音訊資料';
+          break;
+        }
+        lastStatus = upstream.status;
+        lastMessage = (jsonRes && jsonRes.error && jsonRes.error.message) || `HTTP ${upstream.status}`;
+        // Retry with minimal payload if schema field was rejected on 400
+        if (upstream.status === 400 && pIdx + 1 < payloads.length) {
+          continue;
+        }
+        const isRetryable =
+          [404, 429, 500, 502, 503, 504].includes(upstream.status) ||
+          /high demand|overloaded|unavailable|quota|rate|resource_exhausted|not found/i.test(lastMessage);
+        if (!isRetryable) {
+          return sendJson(
+            res,
+            upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502,
+            { error: 'GEMINI_TTS_ERROR', message: lastMessage }
+          );
+        }
+        break;
+      } catch (err) {
+        lastStatus = 502;
+        lastMessage = err instanceof Error ? err.message : String(err);
+        break;
+      }
+    }
+  }
+
+  return sendJson(
+    res,
+    lastStatus >= 400 && lastStatus < 600 ? lastStatus : 503,
+    {
+      error: 'GEMINI_TTS_UNAVAILABLE',
+      message: lastMessage
+    }
+  );
+}
+
 const server = http.createServer(async (req, res) => {
   const reqUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   const pathname = reqUrl.pathname;
@@ -422,6 +618,10 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'POST' && pathname === '/api/chat') {
     return handleApiChat(req, res);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/tts') {
+    return handleApiTts(req, res);
   }
 
   // Root PWA & HTML endpoints

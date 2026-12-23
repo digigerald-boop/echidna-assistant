@@ -51,11 +51,52 @@
     'gemini-4-hydrogen'
   ];
 
+  const TTS_FALLBACK_MODELS = [
+    'gemini-3.8-flash-lite-tts',
+    'gemini-3.8-flash-tts',
+    'gemini-2.5-flash-preview-tts'
+  ];
+
+  const TTS_VOICES = [
+    { id: 'Leda', label: 'Leda（甜美溫柔少女・推薦）' },
+    { id: 'Vindemiatrix', label: 'Vindemiatrix（輕柔治癒・耳語感）' },
+    { id: 'Aoede', label: 'Aoede（優雅知性・魔女氣質）' },
+    { id: 'Zephyr', label: 'Zephyr（清亮可愛・活潑元氣）' },
+    { id: 'Sulafat', label: 'Sulafat（溫暖柔和・親切姊姊）' },
+    { id: 'Despina', label: 'Despina（柔順自然・清晰好聽）' }
+  ];
+
+  const TTS_STYLES = [
+    {
+      id: 'gentle_cute',
+      label: '溫柔可愛（預設）',
+      prompt: 'Speak in a gentle, cute, warm young Japanese anime female voice with soft affection and natural conversational phrasing.'
+    },
+    {
+      id: 'soft_healing',
+      label: '輕柔治癒',
+      prompt: 'Speak very softly, tenderly, and soothingly in Japanese, like a caring companion chatting over warm afternoon tea.'
+    },
+    {
+      id: 'elegant_witch',
+      label: '優雅魔女',
+      prompt: 'Speak in a graceful, gentle, slightly mysterious yet affectionate young Japanese female voice with soft intellectual charm.'
+    },
+    {
+      id: 'playful_cheerful',
+      label: '活潑俏皮',
+      prompt: 'Speak in a bright, cute, cheerful, and lightly playful young Japanese female voice.'
+    }
+  ];
+
   const DEFAULT_AI_CONFIG = {
     apiKey: '',
     model: 'gemini-3.5-flash-lite',
     autoSpeak: true,
-    shareContext: true
+    shareContext: true,
+    ttsEngine: 'gemini',
+    ttsVoice: 'Leda',
+    ttsStyle: 'gentle_cute'
   };
 
   function loadState() {
@@ -99,11 +140,20 @@
       const raw = localStorage.getItem(AI_CONFIG_KEY);
       if (!raw) return { ...DEFAULT_AI_CONFIG };
       const parsed = JSON.parse(raw);
+      const validVoice = TTS_VOICES.some((v) => v.id === parsed.ttsVoice)
+        ? parsed.ttsVoice
+        : DEFAULT_AI_CONFIG.ttsVoice;
+      const validStyle = TTS_STYLES.some((s) => s.id === parsed.ttsStyle)
+        ? parsed.ttsStyle
+        : DEFAULT_AI_CONFIG.ttsStyle;
       return {
         apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey.trim() : '',
         model: typeof parsed.model === 'string' && parsed.model.trim() ? parsed.model.trim() : DEFAULT_AI_CONFIG.model,
         autoSpeak: parsed.autoSpeak !== false,
-        shareContext: parsed.shareContext !== false
+        shareContext: parsed.shareContext !== false,
+        ttsEngine: parsed.ttsEngine === 'browser' ? 'browser' : 'gemini',
+        ttsVoice: validVoice,
+        ttsStyle: validStyle
       };
     } catch (_e) {
       return { ...DEFAULT_AI_CONFIG };
@@ -637,11 +687,16 @@
   }
 
   // =========================================================
-  // 5. Voice Synthesis (Japanese) & Web Audio Music Box BGM
+  // 5. Voice Synthesis (Gemini 3.8 AI Japanese TTS + Browser Fallback) & Music Box BGM
   // =========================================================
   let isMuted = false;
   let isPlayingVoice = false;
   let voiceProgressTimer = null;
+  let voiceFallbackTimeout = null;
+  let ttsAudioEl = null;
+  let ttsAbortController = null;
+  const ttsAudioCache = new Map(); // cacheKey -> objectUrl (max 40 clips)
+  const MAX_TTS_CACHE = 40;
 
   function refreshIcons(root) {
     if (window.lucide && typeof window.lucide.createIcons === 'function') {
@@ -651,47 +706,295 @@
     }
   }
 
-  function setVoiceUI(playing, progressPct = null) {
-    isPlayingVoice = playing;
+  function setVoiceUI(playing, progressPct = null, loading = false) {
+    isPlayingVoice = playing || loading;
     const btn = document.getElementById('voicePlayBtn');
-    btn.innerHTML = playing
-      ? '<i data-lucide="pause" class="w-3.5 h-3.5 fill-current"></i>'
-      : '<i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>';
-    refreshIcons(btn);
+    if (btn) {
+      btn.innerHTML = loading
+        ? '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i>'
+        : playing
+        ? '<i data-lucide="pause" class="w-3.5 h-3.5 fill-current"></i>'
+        : '<i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>';
+      refreshIcons(btn);
+    }
     if (progressPct !== null) {
-      document.getElementById('voiceProgress').style.width = progressPct + '%';
+      const bar = document.getElementById('voiceProgress');
+      if (bar) bar.style.width = progressPct + '%';
     }
   }
 
   function stopVoicePlayback(resetBar = true) {
+    if (ttsAbortController) {
+      try {
+        ttsAbortController.abort();
+      } catch (_e) {}
+      ttsAbortController = null;
+    }
+    if (ttsAudioEl) {
+      try {
+        ttsAudioEl.onended = null;
+        ttsAudioEl.onerror = null;
+        ttsAudioEl.ontimeupdate = null;
+        ttsAudioEl.pause();
+        ttsAudioEl.currentTime = 0;
+      } catch (_e) {}
+      ttsAudioEl = null;
+    }
     if (voiceProgressTimer) {
       clearInterval(voiceProgressTimer);
       voiceProgressTimer = null;
+    }
+    if (voiceFallbackTimeout) {
+      clearTimeout(voiceFallbackTimeout);
+      voiceFallbackTimeout = null;
     }
     if ('speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
       } catch (_e) {}
     }
-    setVoiceUI(false, resetBar ? 0 : null);
+    setVoiceUI(false, resetBar ? 0 : null, false);
   }
 
-  function playCurrentVoice() {
-    stopVoicePlayback(true);
-    const text = document.getElementById('jpLine').textContent.trim();
-    if (!text) return;
+  function base64ToUint8Array(b64) {
+    const clean = String(b64 || '').replace(/\s+/g, '');
+    const binary = atob(clean);
+    const len = binary.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes;
+  }
 
-    setVoiceUI(true, 4);
+  function buildPlayableAudioBlob(audioBase64, mimeType) {
+    const bytes = base64ToUint8Array(audioBase64);
+    const lowerMime = String(mimeType || 'audio/wav').toLowerCase();
+
+    // Wrap raw 16-bit signed little-endian PCM (audio/L16 or audio/pcm) in a 44-byte RIFF WAV header
+    if (lowerMime.includes('l16') || lowerMime.includes('pcm')) {
+      const rateMatch = lowerMime.match(/rate=(\d+)/);
+      const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000;
+      const numChannels = 1;
+      const bitsPerSample = 16;
+      const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+      const blockAlign = numChannels * (bitsPerSample / 8);
+      const dataSize = bytes.byteLength;
+      const buffer = new ArrayBuffer(44 + dataSize);
+      const view = new DataView(buffer);
+
+      const writeStr = (offset, str) => {
+        for (let i = 0; i < str.length; i++) {
+          view.setUint8(offset + i, str.charCodeAt(i));
+        }
+      };
+
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + dataSize, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true); // PCM subchunk size
+      view.setUint16(20, 1, true); // AudioFormat = PCM
+      view.setUint16(22, numChannels, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, byteRate, true);
+      view.setUint16(32, blockAlign, true);
+      view.setUint16(34, bitsPerSample, true);
+      writeStr(36, 'data');
+      view.setUint32(40, dataSize, true);
+      new Uint8Array(buffer, 44).set(bytes);
+      return new Blob([buffer], { type: 'audio/wav' });
+    }
+
+    return new Blob([bytes], { type: mimeType || 'audio/wav' });
+  }
+
+  function extractInlineAudioFromGemini(jsonRes) {
+    const parts = jsonRes?.candidates?.[0]?.content?.parts;
+    if (!Array.isArray(parts)) return null;
+    for (const part of parts) {
+      const inline = part?.inlineData || part?.inline_data;
+      if (inline && typeof inline.data === 'string' && inline.data.length > 0) {
+        return {
+          audioBase64: inline.data,
+          mimeType: inline.mimeType || inline.mime_type || 'audio/wav'
+        };
+      }
+    }
+    return null;
+  }
+
+  function cacheTtsAudioUrl(key, url) {
+    if (ttsAudioCache.size >= MAX_TTS_CACHE) {
+      const oldestKey = ttsAudioCache.keys().next().value;
+      const oldestUrl = ttsAudioCache.get(oldestKey);
+      ttsAudioCache.delete(oldestKey);
+      if (oldestUrl) {
+        try {
+          URL.revokeObjectURL(oldestUrl);
+        } catch (_e) {}
+      }
+    }
+    ttsAudioCache.set(key, url);
+  }
+
+  function getTtsStylePrompt(styleId) {
+    const found = TTS_STYLES.find((s) => s.id === styleId);
+    return found ? found.prompt : TTS_STYLES[0].prompt;
+  }
+
+  async function synthesizeGeminiTts(text, { voice, styleId, apiKeyOverride, signal }) {
+    const stylePrompt = getTtsStylePrompt(styleId);
+    const cacheKey = `${voice}|${styleId}|${text}`;
+    if (ttsAudioCache.has(cacheKey)) {
+      return { objectUrl: ttsAudioCache.get(cacheKey), cached: true };
+    }
+
+    const activeKey = (typeof apiKeyOverride === 'string' ? apiKeyOverride : aiConfig.apiKey || '').trim();
+    const useLocalKey = Boolean(activeKey);
+    const useServerProxy = !useLocalKey && Boolean(currentUser && serverGeminiEnabled);
+
+    if (!useLocalKey && !useServerProxy) {
+      throw Object.assign(new Error('NO_GEMINI_KEY'), { code: 'NO_GEMINI_KEY' });
+    }
+
+    let audioBase64 = '';
+    let mimeType = 'audio/wav';
+    let usedModel = TTS_FALLBACK_MODELS[0];
+
+    if (useServerProxy) {
+      const idToken = await window.EchidnaCloud.getIdToken();
+      if (!idToken) throw new Error('UNAUTHENTICATED');
+      const res = await fetch('/api/tts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`
+        },
+        body: JSON.stringify({ text, voice, style: stylePrompt }),
+        signal
+      });
+      const jsonRes = await res.json().catch(() => ({}));
+      if (!res.ok || !jsonRes.audioBase64) {
+        throw new Error(jsonRes?.message || jsonRes?.error || `HTTP ${res.status}`);
+      }
+      audioBase64 = jsonRes.audioBase64;
+      mimeType = jsonRes.mimeType || 'audio/wav';
+      usedModel = jsonRes.usedModel || usedModel;
+    } else {
+      let lastErr = null;
+      for (let i = 0; i < TTS_FALLBACK_MODELS.length; i++) {
+        const candidateModel = TTS_FALLBACK_MODELS[i];
+        const isLegacy25 = candidateModel.startsWith('gemini-2.5-');
+        const payloads = isLegacy25
+          ? [
+              {
+                contents: [{ role: 'user', parts: [{ text }] }],
+                generationConfig: {
+                  responseModalities: ['AUDIO'],
+                  speechConfig: {
+                    voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } }
+                  }
+                }
+              }
+            ]
+          : [
+              {
+                contents: [
+                  {
+                    role: 'user',
+                    parts: [
+                      {
+                        text,
+                        ...(stylePrompt ? { speechMetadata: { style: stylePrompt } } : {})
+                      }
+                    ]
+                  }
+                ],
+                generationConfig: {
+                  responseModalities: ['AUDIO'],
+                  speechConfig: {
+                    languageCode: 'ja-JP',
+                    voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } }
+                  }
+                }
+              },
+              {
+                contents: [{ role: 'user', parts: [{ text }] }],
+                generationConfig: {
+                  responseModalities: ['AUDIO'],
+                  speechConfig: {
+                    voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } }
+                  }
+                }
+              }
+            ];
+
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent`;
+
+        for (let pIdx = 0; pIdx < payloads.length; pIdx++) {
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': activeKey
+            },
+            body: JSON.stringify(payloads[pIdx]),
+            signal
+          });
+          const jsonRes = await res.json().catch(() => ({}));
+          if (res.ok) {
+            const extracted = extractInlineAudioFromGemini(jsonRes);
+            if (extracted) {
+              audioBase64 = extracted.audioBase64;
+              mimeType = extracted.mimeType;
+              usedModel = candidateModel;
+              break;
+            }
+            lastErr = new Error('語音模型未回傳音訊');
+            break;
+          }
+          const errMsg = jsonRes?.error?.message || `HTTP ${res.status}`;
+          lastErr = new Error(errMsg);
+          if (res.status === 400 && pIdx + 1 < payloads.length) {
+            continue;
+          }
+          const isRetryable =
+            [404, 429, 500, 502, 503, 504].includes(res.status) ||
+            /high demand|overloaded|unavailable|quota|rate|resource_exhausted|not found/i.test(errMsg);
+          if (!isRetryable) {
+            throw lastErr;
+          }
+          break;
+        }
+
+        if (audioBase64) break;
+      }
+
+      if (!audioBase64) {
+        throw lastErr || new Error('Gemini 語音模型暫時忙碌');
+      }
+    }
+
+    const blob = buildPlayableAudioBlob(audioBase64, mimeType);
+    const objectUrl = URL.createObjectURL(blob);
+    cacheTtsAudioUrl(cacheKey, objectUrl);
+    return { objectUrl, usedModel, cached: false };
+  }
+
+  function playBrowserSpeechFallback(text) {
+    setVoiceUI(true, 4, false);
     const estimatedMs = Math.max(2600, text.length * 145);
     const startTime = Date.now();
 
     voiceProgressTimer = setInterval(() => {
       const elapsed = Date.now() - startTime;
       const pct = Math.min(96, Math.round((elapsed / estimatedMs) * 100));
-      document.getElementById('voiceProgress').style.width = pct + '%';
+      const bar = document.getElementById('voiceProgress');
+      if (bar) bar.style.width = pct + '%';
       if (elapsed >= estimatedMs + 600 && !('speechSynthesis' in window)) {
         stopVoicePlayback(false);
-        document.getElementById('voiceProgress').style.width = '100%';
+        if (bar) bar.style.width = '100%';
       }
     }, 90);
 
@@ -699,8 +1002,10 @@
       try {
         const voices = window.speechSynthesis.getVoices() || [];
         const jpVoices = voices.filter((v) => v.lang && /^ja([-_]|$)/i.test(v.lang));
+        // Prioritize modern Natural / Neural / Enhanced Japanese female voices over older robotic voices
         const preferredJp =
-          jpVoices.find((v) => /kyoko|nanami|haruka|o-ren|sayaka|google\s*日本語|female/i.test(v.name)) ||
+          jpVoices.find((v) => /nanami.*natural|shiori.*natural|mayu.*natural|kyoko.*enhanced|kyoko.*premium|o-ren.*enhanced|natural|neural/i.test(v.name)) ||
+          jpVoices.find((v) => /nanami|shiori|kyoko|o-ren|sayaka|ayumi|haruka|google\s*日本語|female/i.test(v.name)) ||
           jpVoices[0] ||
           null;
 
@@ -709,19 +1014,19 @@
         } else {
           const utter = new SpeechSynthesisUtterance(text);
           utter.lang = 'ja-JP';
-          utter.rate = 0.96;
-          utter.pitch = 1.08;
+          utter.rate = 0.94;
+          utter.pitch = 1.12;
           if (preferredJp) utter.voice = preferredJp;
 
           utter.onend = () => {
             if (voiceProgressTimer) clearInterval(voiceProgressTimer);
             voiceProgressTimer = null;
-            setVoiceUI(false, 100);
+            setVoiceUI(false, 100, false);
           };
           utter.onerror = () => {
             if (voiceProgressTimer) clearInterval(voiceProgressTimer);
             voiceProgressTimer = null;
-            setVoiceUI(false, 0);
+            setVoiceUI(false, 0, false);
           };
           window.speechSynthesis.speak(utter);
           return;
@@ -729,12 +1034,85 @@
       } catch (_e) {}
     }
 
-    setTimeout(() => {
+    voiceFallbackTimeout = setTimeout(() => {
       if (isPlayingVoice) {
         stopVoicePlayback(false);
-        document.getElementById('voiceProgress').style.width = '100%';
+        const bar = document.getElementById('voiceProgress');
+        if (bar) bar.style.width = '100%';
       }
     }, estimatedMs);
+  }
+
+  async function playCurrentVoice(overrideText = null, overrideOpts = null) {
+    stopVoicePlayback(true);
+    const text = (typeof overrideText === 'string' ? overrideText : document.getElementById('jpLine').textContent).trim();
+    if (!text) return;
+
+    const engine = overrideOpts?.ttsEngine || aiConfig.ttsEngine || 'gemini';
+    const voice = overrideOpts?.ttsVoice || aiConfig.ttsVoice || DEFAULT_AI_CONFIG.ttsVoice;
+    const styleId = overrideOpts?.ttsStyle || aiConfig.ttsStyle || DEFAULT_AI_CONFIG.ttsStyle;
+    const apiKeyOverride = typeof overrideOpts?.apiKey === 'string' ? overrideOpts.apiKey : undefined;
+    const activeKey = (apiKeyOverride !== undefined ? apiKeyOverride : aiConfig.apiKey || '').trim();
+    const canUseGeminiTts = !isMuted && engine === 'gemini' && (Boolean(activeKey) || Boolean(currentUser && serverGeminiEnabled));
+
+    if (!canUseGeminiTts) {
+      playBrowserSpeechFallback(text);
+      return;
+    }
+
+    const controller = new AbortController();
+    ttsAbortController = controller;
+    setVoiceUI(false, 8, true);
+
+    try {
+      const { objectUrl } = await synthesizeGeminiTts(text, {
+        voice,
+        styleId,
+        apiKeyOverride,
+        signal: controller.signal
+      });
+
+      if (controller.signal.aborted) return;
+      ttsAbortController = null;
+
+      const audio = new Audio(objectUrl);
+      ttsAudioEl = audio;
+      setVoiceUI(true, 12, false);
+
+      audio.ontimeupdate = () => {
+        if (ttsAudioEl !== audio) return;
+        if (audio.duration && Number.isFinite(audio.duration) && audio.duration > 0) {
+          const pct = Math.min(100, Math.round((audio.currentTime / audio.duration) * 100));
+          const bar = document.getElementById('voiceProgress');
+          if (bar) bar.style.width = pct + '%';
+        }
+      };
+
+      audio.onended = () => {
+        if (ttsAudioEl !== audio) return;
+        ttsAudioEl = null;
+        setVoiceUI(false, 100, false);
+      };
+
+      audio.onerror = () => {
+        if (ttsAudioEl !== audio) return;
+        ttsAudioEl = null;
+        setVoiceUI(false, 0, false);
+        playBrowserSpeechFallback(text);
+      };
+
+      await audio.play();
+    } catch (err) {
+      if (err?.name === 'AbortError' || controller.signal.aborted) return;
+      ttsAbortController = null;
+      console.warn('Gemini TTS fallback to browser speech:', err?.message || err);
+      if (overrideOpts?.isPreview) {
+        showToast('AI 語音暫無法連線，已改用瀏覽器語音試聽');
+      } else {
+        showToast('AI 語音暫忙，已自動切換瀏覽器語音');
+      }
+      playBrowserSpeechFallback(text);
+    }
   }
 
   let audioCtx = null;
@@ -802,7 +1180,7 @@
     calendar: { title: 'Google 行事曆', sub: '今日與未來 7 天行程・書房專注模式', icon: 'calendar-days' },
     kanban: { title: '個人任務看板', sub: '點擊狀態按鈕快速推動進度・書房專注模式', icon: 'kanban-square' },
     pwa: { title: '加入手機主畫面 (PWA)', sub: '已內建全螢幕模式、狀態列配色與專屬桌面圖示', icon: 'smartphone' },
-    ai: { title: 'Gemini AI 對話設定', sub: '支援本機金鑰與已登入安全代理，絕不寫入程式碼', icon: 'sparkles' },
+    ai: { title: 'Gemini AI 與語音設定', sub: '溫柔可愛日語 AI 聲線、對話模型與本機金鑰設定', icon: 'sparkles' },
     account: { title: '帳號與雲端同步', sub: '登入後跨裝置即時同步看板與對話紀錄', icon: 'cloud' }
   };
 
@@ -1024,7 +1402,45 @@
           </div>
 
           <div class="space-y-2 rounded-xl bg-white/90 border border-slate-200/80 p-3">
-            <label class="flex items-center justify-between gap-2 text-xs text-slate-700 cursor-pointer">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-[#243b53] flex items-center gap-1">
+                <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>艾姬多娜語音設定
+              </span>
+              <button id="previewVoiceBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold transition">
+                <i data-lucide="play" class="w-3 h-3 fill-current"></i>試聽聲線
+              </button>
+            </div>
+            <div class="space-y-1">
+              <label for="ttsEngineSelect" class="block text-[11px] font-semibold text-slate-600">語音引擎</label>
+              <select id="ttsEngineSelect" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs focus:outline-none focus:border-[#243b53]">
+                <option value="gemini" ${aiConfig.ttsEngine === 'gemini' ? 'selected' : ''}>Gemini 3.8 AI 擬真日語（溫柔可愛・無金鑰自動退回瀏覽器）</option>
+                <option value="browser" ${aiConfig.ttsEngine === 'browser' ? 'selected' : ''}>瀏覽器內建免費語音（省 API 額度）</option>
+              </select>
+            </div>
+            <div id="geminiVoiceOptsWrap" class="${aiConfig.ttsEngine === 'gemini' ? '' : 'hidden'} space-y-2 pt-0.5">
+              <div class="space-y-1">
+                <label for="ttsVoiceSelect" class="block text-[11px] font-semibold text-slate-600">少女聲線</label>
+                <select id="ttsVoiceSelect" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs focus:outline-none focus:border-[#243b53]">
+                  ${TTS_VOICES.map(
+                    (v) =>
+                      `<option value="${v.id}" ${aiConfig.ttsVoice === v.id ? 'selected' : ''}>${v.label}</option>`
+                  ).join('')}
+                </select>
+              </div>
+              <div class="space-y-1">
+                <label for="ttsStyleSelect" class="block text-[11px] font-semibold text-slate-600">語氣風格</label>
+                <select id="ttsStyleSelect" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs focus:outline-none focus:border-[#243b53]">
+                  ${TTS_STYLES.map(
+                    (s) =>
+                      `<option value="${s.id}" ${aiConfig.ttsStyle === s.id ? 'selected' : ''}>${s.label}</option>`
+                  ).join('')}
+                </select>
+              </div>
+              <p class="text-[10.5px] text-slate-500 leading-snug">
+                使用與對話相同的 Gemini API Key（或雲端安全代理）；同一句重播自動讀記憶體快取，不重複耗額度。
+              </p>
+            </div>
+            <label class="flex items-center justify-between gap-2 text-xs text-slate-700 cursor-pointer pt-1 border-t border-slate-200/70">
               <span>回覆時自動朗讀日文語音</span>
               <input id="aiAutoSpeakChk" type="checkbox" ${aiConfig.autoSpeak ? 'checked' : ''} class="w-4 h-4 accent-[#243b53]" />
             </label>
@@ -1926,6 +2342,9 @@ ${calendarSummary}
         const customEl = document.getElementById('aiCustomModelInput');
         const autoSpeakEl = document.getElementById('aiAutoSpeakChk');
         const shareCtxEl = document.getElementById('aiShareContextChk');
+        const ttsEngineEl = document.getElementById('ttsEngineSelect');
+        const ttsVoiceEl = document.getElementById('ttsVoiceSelect');
+        const ttsStyleEl = document.getElementById('ttsStyleSelect');
 
         aiConfig.apiKey = keyEl.value.trim();
         aiConfig.model =
@@ -1934,10 +2353,19 @@ ${calendarSummary}
             : selEl.value;
         aiConfig.autoSpeak = Boolean(autoSpeakEl.checked);
         aiConfig.shareContext = Boolean(shareCtxEl.checked);
+        if (ttsEngineEl) {
+          aiConfig.ttsEngine = ttsEngineEl.value === 'browser' ? 'browser' : 'gemini';
+        }
+        if (ttsVoiceEl && TTS_VOICES.some((v) => v.id === ttsVoiceEl.value)) {
+          aiConfig.ttsVoice = ttsVoiceEl.value;
+        }
+        if (ttsStyleEl && TTS_STYLES.some((s) => s.id === ttsStyleEl.value)) {
+          aiConfig.ttsStyle = ttsStyleEl.value;
+        }
         saveAiConfig();
         showToast(
           aiConfig.apiKey
-            ? '已將 Gemini 設定存於本機'
+            ? '已儲存 Gemini 與語音設定'
             : currentUser && serverGeminiEnabled
             ? '已儲存設定（使用雲端安全代理）'
             : '已儲存設定（尚未填入 API Key）'
@@ -1951,6 +2379,11 @@ ${calendarSummary}
         const customInput = document.getElementById('aiCustomModelInput');
         if (customInput) {
           customInput.classList.toggle('hidden', e.target.value !== '__custom__');
+        }
+      } else if (e.target && e.target.id === 'ttsEngineSelect') {
+        const wrap = document.getElementById('geminiVoiceOptsWrap');
+        if (wrap) {
+          wrap.classList.toggle('hidden', e.target.value !== 'gemini');
         }
       }
     });
@@ -2009,6 +2442,25 @@ ${calendarSummary}
           inp.type = isPwd ? 'text' : 'password';
           btn.textContent = isPwd ? '隱藏' : '顯示';
         }
+      } else if (btn.id === 'previewVoiceBtn') {
+        const keyEl = document.getElementById('aiKeyInput');
+        const engineEl = document.getElementById('ttsEngineSelect');
+        const voiceEl = document.getElementById('ttsVoiceSelect');
+        const styleEl = document.getElementById('ttsStyleSelect');
+        const previewOpts = {
+          apiKey: keyEl ? keyEl.value.trim() : aiConfig.apiKey,
+          ttsEngine: engineEl ? engineEl.value : aiConfig.ttsEngine,
+          ttsVoice: voiceEl ? voiceEl.value : aiConfig.ttsVoice,
+          ttsStyle: styleEl ? styleEl.value : aiConfig.ttsStyle,
+          isPreview: true
+        };
+        const sampleJp = 'おはよう、君。今日も私と一緒に紅茶を飲みながら、ゆっくり頑張ろうね。';
+        showToast(
+          previewOpts.ttsEngine === 'gemini' && (previewOpts.apiKey || (currentUser && serverGeminiEnabled))
+            ? `正在生成 ${previewOpts.ttsVoice} 溫柔日語試聽...`
+            : '正在以瀏覽器語音試聽...'
+        );
+        playCurrentVoice(sampleJp, previewOpts);
       } else if (btn.id === 'testAiKeyBtn') {
         testGeminiConnection();
       } else if (btn.id === 'clearAiKeyBtn') {

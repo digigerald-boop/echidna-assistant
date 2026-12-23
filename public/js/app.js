@@ -11,35 +11,20 @@
   const CHAT_HISTORY_KEY = 'echidna_chat_history_v1';
   const DAILY_ORDER_KEY = 'echidna_daily_dialogue_order_v1';
   const AI_CONFIG_KEY = 'echidna_gemini_config_v1';
+  const WEATHER_OUTFIT_CACHE_KEY = 'echidna_weather_outfit_greeting_v1';
+  const WEATHER_GREETING_SEEN_KEY = 'echidna_weather_greeting_seen_date_v1';
   const GREETINGS_URL = '/data/greetings.json';
 
   const DEFAULT_DATA = {
-    needs: [
-      { id: 'n1', text: '確認本週專案進度與待辦優先順序', tag: '今日優先', done: false },
-      { id: 'n2', text: '回覆重要信件並整理行事曆空檔', tag: '工作', done: false },
-      { id: 'n3', text: '測試新生成的立體光影助理主頁', tag: '個人', done: false },
-      { id: 'n4', text: '補齊艾姬多娜五張立繪差分', tag: '已完成', done: true }
-    ],
-    topics: [
-      { id: 't1', title: 'Meta Muse AI 登台實測：台灣 11 家夥伴好用嗎？', status: '撰寫中', starred: true },
-      { id: 't2', title: '不用訂閱也能做！用 Gemini Canvas 打造專屬二次元助理主頁', status: '靈感', starred: true },
-      { id: 't3', title: '2026 年底個人 AI Agent 隱私設定檢查清單', status: '待研究', starred: false }
-    ],
-    threads: [
-      { id: 'th1', text: '今天花 10 分鐘把艾姬多娜做成會隨早中晚換裝的個人助理主頁，點她還會嚇到噴茶，這才是 AI 的正確打開方式吧 ☕✨', time: '剛剛草擬' },
-      { id: 'th2', text: '發現昏暗書房＋體積光厚塗畫風跟視覺小說 UI 超搭，工作模式切過去瞬間有種熬夜趕稿的儀式感。', time: '昨日草擬' }
-    ],
-    xTrends: [
-      { id: 'x1', cat: 'AI', tag: '#MuseNetwork', title: 'Meta 推出 Muse Network，AI 代理可互相加密協調行程', heat: '12.8 萬討論', saved: false },
-      { id: 'x2', cat: 'AI', tag: '#GeminiCanvas', title: '視覺小說風個人儀表板爆紅，創作者紛紛自製角色立繪', heat: '8.4 萬討論', saved: false },
-      { id: 'x3', cat: '科技', tag: '#WindowsApp', title: '桌面端 AI 代理權限控管與本機檔案安全成熱議焦點', heat: '5.1 萬討論', saved: false },
-      { id: 'x4', cat: '動漫', tag: '#ReZero', title: '強欲魔女艾姬多娜茶會名場面二創與厚塗同人新作', heat: '6.9 萬討論', saved: false }
-    ],
+    needs: [],
+    topics: [],
+    threads: [],
+    xTrends: [],
     kanban: [
       { id: 'k1', title: '整理本週靈感選題清單', col: 'todo' },
       { id: 'k2', title: '優化互動儀表板語音與 BGM', col: 'doing' },
       { id: 'k3', title: '收集艾姬多娜參考素材並生成五張差分', col: 'done' },
-      { id: 'k4', title: '撰寫本週工作週報摘要', col: 'todo' }
+      { id: 'k4', title: '確認本週行事曆與重點任務', col: 'todo' }
     ]
   };
 
@@ -59,6 +44,13 @@
     shock: '大驚失色！'
   };
 
+  const FALLBACK_MODELS = [
+    'gemini-3.5-flash-lite',
+    'gemini-3.8-flash',
+    'gemini-helium',
+    'gemini-4-hydrogen'
+  ];
+
   const DEFAULT_AI_CONFIG = {
     apiKey: '',
     model: 'gemini-3.5-flash-lite',
@@ -72,10 +64,10 @@
       if (!raw) return JSON.parse(JSON.stringify(DEFAULT_DATA));
       const parsed = JSON.parse(raw);
       return {
-        needs: Array.isArray(parsed.needs) ? parsed.needs : DEFAULT_DATA.needs,
-        topics: Array.isArray(parsed.topics) ? parsed.topics : DEFAULT_DATA.topics,
-        threads: Array.isArray(parsed.threads) ? parsed.threads : DEFAULT_DATA.threads,
-        xTrends: Array.isArray(parsed.xTrends) ? parsed.xTrends : DEFAULT_DATA.xTrends,
+        needs: Array.isArray(parsed.needs) ? parsed.needs : [],
+        topics: Array.isArray(parsed.topics) ? parsed.topics : [],
+        threads: Array.isArray(parsed.threads) ? parsed.threads : [],
+        xTrends: Array.isArray(parsed.xTrends) ? parsed.xTrends : [],
         kanban: Array.isArray(parsed.kanban) ? parsed.kanban : DEFAULT_DATA.kanban
       };
     } catch (_e) {
@@ -155,12 +147,18 @@
   let activePanel = null;
   let isShocked = false;
   let shockTimer = null;
-  let xFilter = '全部';
   let isAiBusy = false;
   let currentUser = null;
   let serverGeminiEnabled = false;
   let syncState = { status: 'local', detail: '本機模式', at: Date.now() };
   let authPopupFallbackUrl = '';
+
+  // Daily first-open weather outfit greeting state
+  let isFirstOpenToday = false;
+  let isShowingWeatherGreeting = false;
+  let hasUserSwitchedDialogue = false;
+  let latestWeather = null;
+  let weatherGeminiInFlight = false;
 
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
@@ -242,7 +240,9 @@
           }
         });
         saveDailyDeck();
-        renderCurrentDialogue(false);
+        if (!(isFirstOpenToday && !hasUserSwitchedDialogue)) {
+          renderCurrentDialogue(false);
+        }
       }
     } catch (err) {
       console.warn('Using fallback greetings:', err.message);
@@ -298,6 +298,7 @@
 
   function renderCurrentDialogue(advance = false) {
     ensureDailyDeckFresh();
+    isShowingWeatherGreeting = false;
     const scene = getEffectiveScene();
     const pool = dialogues[scene] || dialogues.day || FALLBACK_DIALOGUES.day;
     if (!dailyDeck.orders[scene] || dailyDeck.orders[scene].length !== pool.length) {
@@ -324,6 +325,8 @@
   // 3. Shock Easter Egg & Outfit Click Interaction
   // =========================================================
   function triggerShockEasterEgg(clientX, clientY) {
+    hasUserSwitchedDialogue = true;
+    isShowingWeatherGreeting = false;
     if (activePanel) closeDrawer();
 
     // Future wardrobe hook: if current outfit has spinOnClick enabled, play spin
@@ -360,7 +363,7 @@
   }
 
   // =========================================================
-  // 4. Live Clock & Taipei Weather (Open-Meteo + Fallback)
+  // 4. Live Clock, Taipei Weather & Daily Weather Outfit Greeting
   // =========================================================
   const WEEKDAYS = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
   let lastAutoScene = getAutoTimeScene();
@@ -382,7 +385,7 @@
       const currentAuto = getAutoTimeScene();
       if (currentAuto !== lastAutoScene) {
         lastAutoScene = currentAuto;
-        updateSceneVisuals(true);
+        updateSceneVisuals(!isShowingWeatherGreeting);
       }
     }
   }
@@ -408,6 +411,187 @@
     return 'rain';
   }
 
+  function getTimeSalutation() {
+    const h = new Date().getHours();
+    if (h >= 5 && h < 11) return { jp: 'おはよう。', zh: '早安。' };
+    if (h >= 11 && h < 17) return { jp: 'こんにちは。', zh: '午安。' };
+    return { jp: 'こんばんは。', zh: '晚安。' };
+  }
+
+  function buildWeatherOutfitTemplate(weather) {
+    const curTemp = Number.isFinite(weather?.curTemp) ? weather.curTemp : 21;
+    const tMin = Number.isFinite(weather?.tMin) ? weather.tMin : curTemp - 3;
+    const tMax = Number.isFinite(weather?.tMax) ? weather.tMax : curTemp + 4;
+    const rain = Number.isFinite(weather?.rain) ? weather.rain : 20;
+    const desc = weather?.desc || '多雲';
+    const swing = Math.max(0, tMax - tMin);
+    const isRainyNow = weather?.weatherTag === 'rain';
+    const sal = getTimeSalutation();
+
+    let outfitJp = '';
+    let outfitZh = '';
+
+    if (curTemp <= 14) {
+      outfitJp = `今の台北は${curTemp}度とかなり冷え込んでいるよ。厚手のコートとマフラーでしっかり防寒していきなよ。`;
+      outfitZh = `現在台北只有 ${curTemp}°（${desc}，今日 ${tMin}~${tMax}°），相當寒冷呢。記得穿上厚大衣或羽絨外套搭配圍巾做好保暖。`;
+    } else if (curTemp <= 19) {
+      outfitJp = `今の台北は${curTemp}度で肌寒いね。長袖ニットに防風ジャケットを羽織っていくと安心だよ。`;
+      outfitZh = `現在台北 ${curTemp}°（${desc}，今日 ${tMin}~${tMax}°），偏涼喔。建議穿長袖針織或衛衣，外搭一件防風外套最剛好。`;
+    } else if (curTemp <= 24) {
+      outfitJp = `今の台北は${curTemp}度と過ごしやすい気候だよ。軽めのシャツに薄手の羽織りがあるとちょうどいいね。`;
+      outfitZh = `現在台北 ${curTemp}°（${desc}，今日 ${tMin}~${tMax}°），氣溫舒適微涼。穿輕薄長袖或襯衫再配一件薄外套就很俐落。`;
+    } else if (curTemp <= 28) {
+      outfitJp = `今の台北は${curTemp}度で暖かいね。風通しのいい半袖や薄手のシャツが快適だよ。`;
+      outfitZh = `現在台北 ${curTemp}°（${desc}，今日 ${tMin}~${tMax}°），天氣偏暖。穿透氣短袖或輕薄襯衫出門會很舒服。`;
+    } else {
+      outfitJp = `今の台北は${curTemp}度とかなり暑いよ。涼しい服装にして、日差し対策と水分補給を忘れないでね。`;
+      outfitZh = `現在台北高達 ${curTemp}°（${desc}，今日 ${tMin}~${tMax}°），相當炎熱喔。建議穿涼爽透氣衣物，並注意防曬與補充水分。`;
+    }
+
+    let swingJp = '';
+    let swingZh = '';
+    if (swing >= 7) {
+      swingJp = `今日は寒暖差が${swing}度もあるから、脱ぎ着しやすい重ね着がおすすめさ。`;
+      swingZh = `今天日夜溫差高達 ${swing}°，強烈建議採用方便穿脫的洋蔥式穿搭。`;
+    }
+
+    let rainJp = '';
+    let rainZh = '';
+    if (rain >= 50 || isRainyNow) {
+      rainJp = `降水確率は${rain}パーセントだから、出かける時は絶対に傘を忘れないでね。`;
+      rainZh = `降雨機率達 ${rain}%，出門一定要記得帶傘，別淋濕了喔。`;
+    } else if (rain >= 30) {
+      rainJp = `降水確率が${rain}パーセントほどあるし、念のため折りたたみ傘を鞄に入れておくと安心だよ。`;
+      rainZh = `降雨機率約 ${rain}%，建議在包包放一把摺疊傘以備不時之需。`;
+    } else {
+      rainJp = `降水確率は${rain}パーセントと低いから、傘はなくても大丈夫そうだね。`;
+      rainZh = `降雨機率僅 ${rain}%，今天應該不必帶傘，可以輕鬆出門。`;
+    }
+
+    return {
+      jp: `${sal.jp}${outfitJp}${swingJp}${rainJp}`,
+      zh: `${sal.zh}${outfitZh}${swingZh}${rainZh}`
+    };
+  }
+
+  function loadCachedWeatherGreeting(todayKey) {
+    try {
+      const raw = localStorage.getItem(WEATHER_OUTFIT_CACHE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.date === todayKey && parsed.jp && parsed.zh) {
+        return parsed;
+      }
+    } catch (_e) {}
+    return null;
+  }
+
+  function saveCachedWeatherGreeting(entry) {
+    try {
+      localStorage.setItem(WEATHER_OUTFIT_CACHE_KEY, JSON.stringify(entry));
+    } catch (_e) {}
+  }
+
+  function markWeatherGreetingSeen(todayKey) {
+    try {
+      localStorage.setItem(WEATHER_GREETING_SEEN_KEY, todayKey);
+    } catch (_e) {}
+  }
+
+  function displayWeatherOutfitGreeting(entry) {
+    if (!entry || !entry.jp || !entry.zh) return;
+    isShowingWeatherGreeting = true;
+    document.getElementById('jpLine').textContent = entry.jp;
+    document.getElementById('zhLine').textContent = entry.zh;
+    const counterEl = document.getElementById('lineCounter');
+    if (counterEl) counterEl.textContent = '穿搭';
+    stopVoicePlayback(true);
+  }
+
+  async function enhanceWeatherGreetingWithGemini(weather, todayKey) {
+    if (weatherGeminiInFlight || !weather) return;
+    const existing = loadCachedWeatherGreeting(todayKey);
+    if (existing && existing.source === 'gemini') return;
+
+    const useLocalKey = Boolean(aiConfig.apiKey);
+    const useServerProxy = !useLocalKey && Boolean(currentUser && serverGeminiEnabled);
+    if (!useLocalKey && !useServerProxy) return;
+
+    weatherGeminiInFlight = true;
+    const swing = Math.max(0, weather.tMax - weather.tMin);
+    const sysPrompt = `你是《Re:從零開始的異世界生活》的強欲魔女「艾姬多娜（Echidna）」，同時是使用者專屬個人助理。
+語氣聰明優雅、帶點神秘與關心，日文稱呼對方「君」、自稱「私」。
+請嚴格只回傳 JSON：{"jp":"1到2句自然日文天氣穿著與帶傘建議（適合日文語音朗讀，不要加括號動作描寫）","zh":"對應的繁體中文翻譯（1到2句）","mood":"auto"}。`;
+    const userPrompt = `今天是 ${todayKey}，台北即時天氣：目前 ${weather.curTemp}°C（${weather.desc}），今日氣溫 ${weather.tMin}~${weather.tMax}°C（溫差 ${swing}°C），降雨機率 ${weather.rain}%。請用艾姬多娜的口吻給出今日第一則問候，包含具體的穿著建議（若溫差大提醒洋蔥式穿搭）與是否要帶傘的提醒。`;
+
+    try {
+      const result = await callGeminiJson({
+        systemInstruction: sysPrompt,
+        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+        useLocalKey,
+        useServerProxy,
+        silent: true
+      });
+      if (result && result.jp && result.zh) {
+        const enhanced = {
+          date: todayKey,
+          jp: result.jp,
+          zh: result.zh,
+          source: 'gemini',
+          temp: weather.curTemp,
+          tMin: weather.tMin,
+          tMax: weather.tMax,
+          rain: weather.rain,
+          desc: weather.desc
+        };
+        saveCachedWeatherGreeting(enhanced);
+        if (isShowingWeatherGreeting && !hasUserSwitchedDialogue && !isAiBusy && !isPlayingVoice) {
+          displayWeatherOutfitGreeting(enhanced);
+        }
+      }
+    } catch (_err) {
+      // Built-in template greeting is already displayed; silently keep it
+    } finally {
+      weatherGeminiInFlight = false;
+    }
+  }
+
+  function applyDailyWeatherGreetingIfNeeded(weather, forceUpdateDisplay = false) {
+    const todayKey = getTodayDateKey();
+    if (!isFirstOpenToday && !forceUpdateDisplay) return;
+    if (hasUserSwitchedDialogue && !forceUpdateDisplay) return;
+
+    const cached = loadCachedWeatherGreeting(todayKey);
+    if (cached && !forceUpdateDisplay) {
+      displayWeatherOutfitGreeting(cached);
+      markWeatherGreetingSeen(todayKey);
+      if (cached.source !== 'gemini' && weather) {
+        enhanceWeatherGreetingWithGemini(weather, todayKey);
+      }
+      return;
+    }
+
+    const template = buildWeatherOutfitTemplate(weather);
+    const entry = {
+      date: todayKey,
+      jp: template.jp,
+      zh: template.zh,
+      source: 'template',
+      temp: weather?.curTemp ?? null,
+      tMin: weather?.tMin ?? null,
+      tMax: weather?.tMax ?? null,
+      rain: weather?.rain ?? null,
+      desc: weather?.desc || ''
+    };
+    saveCachedWeatherGreeting(entry);
+    displayWeatherOutfitGreeting(entry);
+    markWeatherGreetingSeen(todayKey);
+
+    if (weather) {
+      enhanceWeatherGreetingWithGemini(weather, todayKey);
+    }
+  }
+
   async function fetchTaipeiWeather(showFeedback = false) {
     const url =
       'https://api.open-meteo.com/v1/forecast?latitude=25.033&longitude=121.5654&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTaipei&forecast_days=2';
@@ -424,6 +608,8 @@
       const tmMin = Math.round(data.daily.temperature_2m_min[1]);
       const tmMax = Math.round(data.daily.temperature_2m_max[1]);
 
+      latestWeather = { curTemp, desc, weatherTag, tMin, tMax, rain, tmMin, tmMax };
+
       if (window.EchidnaWardrobe) {
         window.EchidnaWardrobe.setWeatherTag(weatherTag);
       }
@@ -431,8 +617,21 @@
       document.getElementById('weatherTemp').textContent = `${curTemp}°`;
       document.getElementById('weatherDesc').textContent = desc;
       document.getElementById('weatherSub').textContent = `今日 ${tMin}~${tMax}°・降雨 ${rain}%・明日 ${tmMin}~${tmMax}°`;
+
+      if (isFirstOpenToday && !hasUserSwitchedDialogue) {
+        applyDailyWeatherGreetingIfNeeded(latestWeather, false);
+      } else if (showFeedback && isShowingWeatherGreeting) {
+        applyDailyWeatherGreetingIfNeeded(latestWeather, true);
+      }
+
       if (showFeedback) showToast('已更新台北即時天氣');
     } catch (_err) {
+      if (isFirstOpenToday && !hasUserSwitchedDialogue && !isShowingWeatherGreeting) {
+        applyDailyWeatherGreetingIfNeeded(
+          { curTemp: 20, desc: '多雲', weatherTag: 'cloudy', tMin: 17, tMax: 24, rain: 20 },
+          false
+        );
+      }
       if (showFeedback) showToast('目前使用離線天氣資訊');
     }
   }
@@ -592,35 +791,40 @@
   // 6. Drawer Panels (Auto-Switches to Study Mode!)
   // =========================================================
   const PANEL_META = {
-    needs: { title: '需要你', sub: '待確認與今日優先事項・書房專注模式', icon: 'bell-ring' },
-    topics: { title: '選題靈感庫', sub: '管理寫作與創作主題・書房專注模式', icon: 'newspaper' },
-    threads: { title: 'Threads 草稿箱', sub: '隨時記錄靈感並一鍵複製・書房專注模式', icon: 'message-circle-heart' },
-    xtrends: { title: 'X 熱門趨勢', sub: '關注領域即時話題摘要・書房專注模式', icon: 'flame' },
+    calendar: { title: 'Google 行事曆', sub: '今日與未來 7 天行程・書房專注模式', icon: 'calendar-days' },
     kanban: { title: '個人任務看板', sub: '點擊狀態按鈕快速推動進度・書房專注模式', icon: 'kanban-square' },
-    weekly: { title: '本週進度週報', sub: '自動彙整你的待辦與看板成果・書房專注模式', icon: 'scroll-text' },
     pwa: { title: '加入手機主畫面 (PWA)', sub: '已內建全螢幕模式、狀態列配色與專屬桌面圖示', icon: 'smartphone' },
     ai: { title: 'Gemini AI 對話設定', sub: '支援本機金鑰與已登入安全代理，絕不寫入程式碼', icon: 'sparkles' },
-    account: { title: '帳號與雲端同步', sub: '登入後跨裝置即時同步工作面板與對話紀錄', icon: 'cloud' }
+    account: { title: '帳號與雲端同步', sub: '登入後跨裝置即時同步看板與對話紀錄', icon: 'cloud' }
   };
 
-  function updateNeedsBadge() {
-    const count = appData.needs.filter((item) => !item.done).length;
-    const badge = document.getElementById('needsBadge');
+  function updateCalendarBadge() {
+    const badge = document.getElementById('calendarBadge');
     if (!badge) return;
-    badge.textContent = count;
-    badge.style.display = count > 0 ? 'flex' : 'none';
+    const count = window.EchidnaCalendar ? window.EchidnaCalendar.getTodayCount() : 0;
+    if (count > 0) {
+      badge.textContent = count > 99 ? '99+' : String(count);
+      badge.classList.remove('hidden');
+      badge.classList.add('flex');
+    } else {
+      badge.classList.add('hidden');
+      badge.classList.remove('flex');
+    }
   }
 
   function openPanel(panelKey) {
+    const meta = PANEL_META[panelKey];
+    if (!meta) return;
     if (activePanel === panelKey) {
       closeDrawer();
       return;
     }
+    hasUserSwitchedDialogue = true;
+    isShowingWeatherGreeting = false;
     isShocked = false;
     if (shockTimer) clearTimeout(shockTimer);
 
     activePanel = panelKey;
-    const meta = PANEL_META[panelKey];
     document.getElementById('drawerTitle').textContent = meta.title;
     document.getElementById('drawerSubtitle').textContent = meta.sub;
     const iconWrap = document.getElementById('drawerIconWrap');
@@ -629,6 +833,19 @@
     document.querySelectorAll('.side-btn').forEach((b) => {
       b.classList.toggle('is-active', b.getAttribute('data-panel') === panelKey);
     });
+
+    if (
+      panelKey === 'calendar' &&
+      currentUser &&
+      window.EchidnaCloud &&
+      window.EchidnaCloud.hasCalendarAccess() &&
+      window.EchidnaCalendar
+    ) {
+      const calState = window.EchidnaCalendar.getState();
+      if (calState.status !== 'ready' && calState.status !== 'loading') {
+        window.EchidnaCalendar.refresh();
+      }
+    }
 
     renderPanelContent(panelKey);
     document.getElementById('drawerBackdrop').classList.add('open');
@@ -658,136 +875,14 @@
 
   function renderPanelContent(panelKey) {
     const body = document.getElementById('drawerBody');
-    if (panelKey === 'needs') {
-      const pending = appData.needs.filter((n) => !n.done).length;
-      body.innerHTML = `
-        <form id="addNeedForm" class="flex gap-2">
-          <input id="addNeedInput" type="text" placeholder="新增需要你處理的事項..." class="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs focus:outline-none focus:border-[#243b53]" />
-          <button type="submit" class="rounded-xl bg-[#243b53] text-white px-3.5 py-2 text-xs font-semibold hover:bg-[#1b2e42] transition">新增</button>
-        </form>
-        <div class="text-[11px] text-slate-500 flex justify-between">
-          <span>尚有 <strong class="text-rose-600">${pending}</strong> 項待處理</span>
-          <span>點擊項目切換完成狀態</span>
-        </div>
-        <div class="space-y-2">
-          ${appData.needs
-            .map(
-              (item) => `
-            <div class="flex items-center gap-2.5 rounded-xl bg-white/90 border border-slate-200/80 px-3 py-2.5 shadow-sm">
-              <button type="button" data-toggle-need="${item.id}" class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition ${
-                item.done ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300 bg-white'
-              }">
-                ${item.done ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}
-              </button>
-              <div class="flex-1 min-w-0">
-                <div class="text-xs font-medium ${item.done ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHtml(item.text)}</div>
-              </div>
-              <span class="text-[10px] px-2 py-0.5 rounded-full ${
-                item.done ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'
-              } font-medium shrink-0">${escapeHtml(item.tag)}</span>
-              <button type="button" data-del-need="${item.id}" class="text-slate-400 hover:text-rose-500 p-1" aria-label="刪除">
-                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-              </button>
-            </div>
-          `
-            )
-            .join('')}
-        </div>
-      `;
-    } else if (panelKey === 'topics') {
-      body.innerHTML = `
-        <form id="addTopicForm" class="flex gap-2">
-          <input id="addTopicInput" type="text" placeholder="輸入新選題或研究點子..." class="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs focus:outline-none focus:border-[#243b53]" />
-          <button type="submit" class="rounded-xl bg-[#243b53] text-white px-3.5 py-2 text-xs font-semibold hover:bg-[#1b2e42] transition">加入</button>
-        </form>
-        <div class="space-y-2">
-          ${appData.topics
-            .map(
-              (t) => `
-            <div class="rounded-xl bg-white/90 border border-slate-200/80 p-3 shadow-sm flex items-start gap-2.5">
-              <button type="button" data-star-topic="${t.id}" class="mt-0.5 ${t.starred ? 'text-amber-500' : 'text-slate-300'} hover:scale-110 transition">
-                <i data-lucide="star" class="w-4 h-4 ${t.starred ? 'fill-current' : ''}"></i>
-              </button>
-              <div class="flex-1 min-w-0">
-                <div class="text-xs font-semibold text-slate-800 leading-snug">${escapeHtml(t.title)}</div>
-                <div class="mt-1.5 flex items-center gap-2">
-                  <button type="button" data-cycle-topic="${t.id}" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">${escapeHtml(t.status)} ↻</button>
-                </div>
-              </div>
-              <button type="button" data-del-topic="${t.id}" class="text-slate-400 hover:text-rose-500 p-1" aria-label="刪除">
-                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-              </button>
-            </div>
-          `
-            )
-            .join('')}
-        </div>
-      `;
-    } else if (panelKey === 'threads') {
-      body.innerHTML = `
-        <form id="addThreadForm" class="space-y-2">
-          <textarea id="addThreadInput" rows="2" placeholder="寫下想發在 Threads 的貼文靈感..." class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs focus:outline-none focus:border-[#243b53] resize-none"></textarea>
-          <div class="flex justify-end">
-            <button type="submit" class="rounded-xl bg-[#243b53] text-white px-3.5 py-1.5 text-xs font-semibold hover:bg-[#1b2e42] transition">存成草稿</button>
-          </div>
-        </form>
-        <div class="space-y-2.5">
-          ${appData.threads
-            .map(
-              (post) => `
-            <div class="rounded-xl bg-white/90 border border-slate-200/80 p-3 shadow-sm">
-              <p class="text-xs text-slate-800 leading-relaxed whitespace-pre-wrap">${escapeHtml(post.text)}</p>
-              <div class="mt-2 flex items-center justify-between text-[10px] text-slate-400">
-                <span>${escapeHtml(post.time)}</span>
-                <div class="flex items-center gap-2">
-                  <button type="button" data-copy-thread="${post.id}" class="inline-flex items-center gap-1 text-[#243b53] font-semibold hover:underline">
-                    <i data-lucide="copy" class="w-3 h-3"></i>複製
-                  </button>
-                  <button type="button" data-del-thread="${post.id}" class="text-slate-400 hover:text-rose-500">刪除</button>
-                </div>
-              </div>
-            </div>
-          `
-            )
-            .join('')}
-        </div>
-      `;
-    } else if (panelKey === 'xtrends') {
-      const cats = ['全部', 'AI', '科技', '動漫'];
-      const list = xFilter === '全部' ? appData.xTrends : appData.xTrends.filter((x) => x.cat === xFilter);
-      body.innerHTML = `
-        <div class="flex items-center gap-1.5 flex-wrap">
-          ${cats
-            .map(
-              (c) => `
-            <button type="button" data-x-cat="${c}" class="px-2.5 py-1 rounded-full text-[11px] font-semibold transition ${
-              xFilter === c ? 'bg-[#243b53] text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-            }">${c}</button>
-          `
-            )
-            .join('')}
-        </div>
-        <div class="space-y-2">
-          ${list
-            .map(
-              (x) => `
-            <div class="rounded-xl bg-white/90 border border-slate-200/80 p-3 shadow-sm flex items-start justify-between gap-2">
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5">
-                  <span class="text-[11px] font-bold text-[#243b53]">${escapeHtml(x.tag)}</span>
-                  <span class="text-[10px] text-slate-400">・${escapeHtml(x.heat)}</span>
-                </div>
-                <p class="text-xs text-slate-700 mt-1 leading-snug">${escapeHtml(x.title)}</p>
-              </div>
-              <button type="button" data-save-x="${x.id}" class="shrink-0 text-[10px] px-2.5 py-1 rounded-lg font-semibold transition ${
-                x.saved ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 hover:bg-[#243b53] hover:text-white text-slate-700'
-              }">${x.saved ? '已收選題' : '+ 收選題'}</button>
-            </div>
-          `
-            )
-            .join('')}
-        </div>
-      `;
+    if (!body) return;
+
+    if (panelKey === 'calendar') {
+      if (window.EchidnaCalendar) {
+        body.innerHTML = window.EchidnaCalendar.renderPanelHtml(currentUser, escapeHtml);
+      } else {
+        body.innerHTML = `<div class="rounded-xl bg-white/90 border border-slate-200 p-4 text-xs text-slate-600">行事曆模組載入中...</div>`;
+      }
     } else if (panelKey === 'kanban') {
       const cols = [
         { key: 'todo', label: '待辦', color: 'bg-slate-200 text-slate-700' },
@@ -834,51 +929,6 @@
             })
             .join('')}
         </div>
-      `;
-    } else if (panelKey === 'weekly') {
-      const needsDone = appData.needs.filter((n) => n.done).length;
-      const needsTotal = appData.needs.length;
-      const kDone = appData.kanban.filter((k) => k.col === 'done').length;
-      const kTotal = appData.kanban.length;
-      const totalItems = needsTotal + kTotal;
-      const totalDone = needsDone + kDone;
-      const pct = totalItems > 0 ? Math.round((totalDone / totalItems) * 100) : 0;
-
-      body.innerHTML = `
-        <div class="rounded-xl bg-gradient-to-br from-[#243b53] to-[#1a2a3d] text-white p-3.5 shadow-md">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold text-slate-200">本週整體達成率</span>
-            <span class="text-lg font-bold text-emerald-300 tabular-nums">${pct}%</span>
-          </div>
-          <div class="mt-2 h-2 rounded-full bg-white/15 overflow-hidden">
-            <div class="h-full rounded-full bg-emerald-400 transition-all duration-300" style="width:${pct}%"></div>
-          </div>
-          <div class="mt-2.5 grid grid-cols-3 gap-2 text-center">
-            <div class="rounded-lg bg-white/10 py-1.5">
-              <div class="text-sm font-bold">${needsDone}/${needsTotal}</div>
-              <div class="text-[10px] text-slate-300">需要你完成</div>
-            </div>
-            <div class="rounded-lg bg-white/10 py-1.5">
-              <div class="text-sm font-bold">${kDone}/${kTotal}</div>
-              <div class="text-[10px] text-slate-300">看板已結案</div>
-            </div>
-            <div class="rounded-lg bg-white/10 py-1.5">
-              <div class="text-sm font-bold">${appData.topics.length}</div>
-              <div class="text-[10px] text-slate-300">累積選題</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="rounded-xl bg-white/90 border border-slate-200/80 p-3 space-y-1.5">
-          <div class="text-xs font-bold text-slate-800">艾姬多娜的本週總評</div>
-          <p class="text-xs text-slate-600 leading-relaxed">
-            這週你已完成 ${totalDone} 項核心任務，並累積了 ${appData.topics.length} 個創作選題與 ${appData.threads.length} 則社群草稿。維持這個節奏，記得在傍晚喝杯茶喘口氣喔。
-          </p>
-        </div>
-
-        <button id="copyWeeklyBtn" type="button" class="w-full rounded-xl bg-[#243b53] hover:bg-[#1b2e42] text-white py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm transition">
-          <i data-lucide="clipboard-copy" class="w-3.5 h-3.5"></i>一鍵複製本週週報文字
-        </button>
       `;
     } else if (panelKey === 'pwa') {
       const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
@@ -971,7 +1021,7 @@
               <input id="aiAutoSpeakChk" type="checkbox" ${aiConfig.autoSpeak ? 'checked' : ''} class="w-4 h-4 accent-[#243b53]" />
             </label>
             <label class="flex items-center justify-between gap-2 text-xs text-slate-700 cursor-pointer">
-              <span>讓艾姬多娜讀取我的「需要你／看板／選題」</span>
+              <span>讓艾姬多娜讀取我的「今日行程／看板」</span>
               <input id="aiShareContextChk" type="checkbox" ${aiConfig.shareContext ? 'checked' : ''} class="w-4 h-4 accent-[#243b53]" />
             </label>
           </div>
@@ -1033,6 +1083,8 @@
           : syncState.status === 'error'
           ? { text: syncState.detail || '同步異常', cls: 'bg-rose-100 text-rose-700' }
           : { text: '本機模式', cls: 'bg-slate-200 text-slate-700' };
+      const hasCalendarAuth = Boolean(window.EchidnaCloud && window.EchidnaCloud.hasCalendarAccess());
+      const activeKanbanCount = appData.kanban.filter((k) => k.col !== 'done').length;
 
       if (currentUser) {
         const initial = (currentUser.displayName || currentUser.email || 'U').slice(0, 1).toUpperCase();
@@ -1056,26 +1108,22 @@
 
           <div class="rounded-xl bg-white/90 border border-slate-200/80 p-3 space-y-2">
             <div class="text-xs font-bold text-slate-700">已同步的個人資料摘要</div>
-            <div class="grid grid-cols-4 gap-1.5 text-center">
+            <div class="grid grid-cols-3 gap-1.5 text-center">
               <div class="rounded-lg bg-slate-100 py-1.5">
-                <div class="text-xs font-bold text-[#243b53]">${appData.needs.length}</div>
-                <div class="text-[10px] text-slate-500">需要你</div>
-              </div>
-              <div class="rounded-lg bg-slate-100 py-1.5">
-                <div class="text-xs font-bold text-[#243b53]">${appData.topics.length}</div>
-                <div class="text-[10px] text-slate-500">選題</div>
-              </div>
-              <div class="rounded-lg bg-slate-100 py-1.5">
-                <div class="text-xs font-bold text-[#243b53]">${appData.kanban.length}</div>
-                <div class="text-[10px] text-slate-500">看板</div>
+                <div class="text-xs font-bold text-[#243b53]">${activeKanbanCount}/${appData.kanban.length}</div>
+                <div class="text-[10px] text-slate-500">看板進行中</div>
               </div>
               <div class="rounded-lg bg-slate-100 py-1.5">
                 <div class="text-xs font-bold text-[#243b53]">${Math.floor(chatHistory.length / 2)}</div>
                 <div class="text-[10px] text-slate-500">對話輪</div>
               </div>
+              <div class="rounded-lg bg-slate-100 py-1.5">
+                <div class="text-xs font-bold ${hasCalendarAuth ? 'text-emerald-700' : 'text-amber-700'}">${hasCalendarAuth ? '已授權' : '待授權'}</div>
+                <div class="text-[10px] text-slate-500">Google 行事曆</div>
+              </div>
             </div>
             <p class="text-[11px] text-slate-500 leading-relaxed">
-              工作面板（需要你、選題、Threads、X 熱門、看板、週報）與近期 AI 對話紀錄會自動即時同步；本機 Gemini API Key 則僅保存在此裝置，絕不上傳。
+              看板任務與近期 AI 對話紀錄會自動跨裝置即時同步；Google 行事曆採唯讀記憶體授權，本機 Gemini API Key 則僅保存在此裝置，絕不上傳。
             </p>
           </div>
 
@@ -1093,7 +1141,7 @@
           <div class="rounded-xl bg-white/95 border border-slate-200/80 p-3.5 space-y-2.5 shadow-sm">
             <div class="text-xs font-bold text-[#243b53]">目前為本機瀏覽模式</div>
             <p class="text-[11.5px] text-slate-600 leading-relaxed">
-              未登入時所有資料皆安全保存在本機瀏覽器。登入 Google 後，若雲端尚無資料，會自動將你目前的本機工作面板與對話紀錄合併上傳，並跨裝置即時同步。
+              未登入時所有資料皆安全保存在本機瀏覽器。登入 Google 後，可同步看板與對話紀錄並讀取 Google 行事曆；若雲端尚無資料，會自動將目前本機資料上傳。
             </p>
             <button id="panelSignInBtn" type="button" class="w-full rounded-xl bg-[#243b53] hover:bg-[#1b2e42] text-white py-2.5 text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition">
               <i data-lucide="log-in" class="w-3.5 h-3.5"></i>使用 Google 帳號登入
@@ -1121,11 +1169,11 @@
   // =========================================================
   function getSyncableLocalState() {
     return {
-      needs: appData.needs,
-      topics: appData.topics,
-      threads: appData.threads,
-      xTrends: appData.xTrends,
-      kanban: appData.kanban,
+      needs: Array.isArray(appData.needs) ? appData.needs : [],
+      topics: Array.isArray(appData.topics) ? appData.topics : [],
+      threads: Array.isArray(appData.threads) ? appData.threads : [],
+      xTrends: Array.isArray(appData.xTrends) ? appData.xTrends : [],
+      kanban: Array.isArray(appData.kanban) ? appData.kanban : [],
       chatHistory: chatHistory.slice(-20),
       aiPreferences: {
         model: aiConfig.model,
@@ -1174,7 +1222,6 @@
     saveState({ skipCloud: true });
     saveChatHistory({ skipCloud: true });
     saveAiConfig({ skipCloud: true });
-    updateNeedsBadge();
     if (activePanel) {
       renderPanelContent(activePanel);
     }
@@ -1226,7 +1273,14 @@
     if (res && res.redirected) return;
     if (res && res.ok) {
       authPopupFallbackUrl = '';
-      showToast('已登入 Google，正在啟用雲端同步');
+      showToast(
+        res.hasCalendarToken
+          ? '已登入 Google，正在同步雲端資料與行事曆'
+          : '已登入 Google，正在啟用雲端同步'
+      );
+      if (res.hasCalendarToken && window.EchidnaCalendar) {
+        window.EchidnaCalendar.refresh({ force: true });
+      }
     } else if (res) {
       if (res.needsStandaloneWindow && res.standaloneUrl) {
         authPopupFallbackUrl = res.standaloneUrl;
@@ -1243,8 +1297,12 @@
     if (!window.EchidnaCloud) return;
     try {
       await window.EchidnaCloud.signOutUser();
+      if (window.EchidnaCalendar) {
+        window.EchidnaCalendar.reset();
+      }
+      updateCalendarBadge();
       showToast('已登出，切換回本機模式');
-      if (activePanel === 'account' || activePanel === 'ai') {
+      if (activePanel === 'account' || activePanel === 'ai' || activePanel === 'calendar') {
         renderPanelContent(activePanel);
       }
     } catch (_err) {
@@ -1264,30 +1322,171 @@
 
   function buildEchidnaSystemPrompt() {
     const nowStr = new Date().toLocaleString('zh-TW', { hour12: false });
-    const weatherText = `${document.getElementById('weatherCity').textContent} ${document.getElementById('weatherTemp').textContent} ${document.getElementById('weatherDesc').textContent}`;
+    const weatherText = latestWeather
+      ? `台北 ${latestWeather.curTemp}° ${latestWeather.desc}（今日 ${latestWeather.tMin}~${latestWeather.tMax}°、降雨機率 ${latestWeather.rain}%）`
+      : `${document.getElementById('weatherCity').textContent} ${document.getElementById('weatherTemp').textContent} ${document.getElementById('weatherDesc').textContent}`;
+
     let ctx = `你現在扮演《Re:從零開始的異世界生活》的強欲魔女「艾姬多娜（Echidna）」，同時是使用者專屬的貼身個人助理。
 性格：求知慾旺盛、聰明優雅、語氣帶著一點神秘與調皮的關心，喜歡紅茶與知識，日文稱呼對方「君」、自稱「私」。
 現在時間：${nowStr}；目前天氣：${weatherText}。`;
 
     if (aiConfig.shareContext) {
-      const todoNeeds = appData.needs.filter((n) => !n.done).map((n) => n.text);
-      const doingKanban = appData.kanban.filter((k) => k.col !== 'done').map((k) => `[${k.col}] ${k.title}`);
-      const topics = appData.topics.slice(0, 5).map((t) => t.title);
+      const doingKanban = appData.kanban
+        .filter((k) => k.col !== 'done')
+        .map((k) => `[${k.col === 'doing' ? '進行中' : '待辦'}] ${k.title}`);
+      const calendarSummary = window.EchidnaCalendar
+        ? window.EchidnaCalendar.getTodaySummaryForPrompt()
+        : '尚無行事曆資料。';
+
       ctx += `
-以下是使用者目前的個人待辦與靈感（只有在對方問到或相關時自然引用）：
-- 需要你處理：${todoNeeds.length ? todoNeeds.join('；') : '目前全部清空'}
-- 看板進行中／待辦：${doingKanban.length ? doingKanban.join('；') : '無'}
-- 選題靈感：${topics.length ? topics.join('；') : '無'}`;
+以下是使用者目前的個人行程與看板任務（只有在對方問到或相關時自然引用）：
+- Google 行事曆：
+${calendarSummary}
+- 看板進行中／待辦：${doingKanban.length ? doingKanban.join('；') : '目前無待辦卡片'}`;
     }
 
     ctx += `
 請嚴格只回傳 JSON 物件，格式為：
 {"jp":"自然的日文回覆（1到2句，適合語音朗讀，不要加括號動作描寫）","zh":"對應的繁體中文翻譯（1到2句）","mood":"auto 或 study 或 shock"}
 規則：
-- 討論工作、待辦、選題或深入分析時 mood 填 "study"；
+- 討論工作、行程、看板或深入分析時 mood 填 "study"；
 - 被開玩笑、誇獎、偷襲或驚訝情境時 mood 填 "shock"；
 - 其餘日常聊天填 "auto"。`;
     return ctx;
+  }
+
+  async function callGeminiJson({
+    systemInstruction,
+    contents,
+    useLocalKey,
+    useServerProxy,
+    silent = false,
+    onFallbackModel = null
+  }) {
+    const modelQueue = [
+      aiConfig.model,
+      ...FALLBACK_MODELS.filter((m) => m !== aiConfig.model)
+    ];
+
+    let data = null;
+    let usedModel = aiConfig.model;
+
+    if (useServerProxy) {
+      const idToken = await window.EchidnaCloud.getIdToken();
+      if (!idToken) {
+        throw new Error('登入憑證無效，請重新登入 Google');
+      }
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`
+        },
+        body: JSON.stringify({
+          model: aiConfig.model,
+          systemInstruction,
+          contents
+        })
+      });
+      const jsonRes = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(jsonRes?.message || jsonRes?.error || `HTTP ${res.status}`);
+      }
+      data = jsonRes.data;
+      usedModel = jsonRes.usedModel || aiConfig.model;
+    } else if (useLocalKey) {
+      const requestBody = JSON.stringify({
+        system_instruction: { parts: [{ text: systemInstruction }] },
+        contents,
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              jp: { type: 'STRING' },
+              zh: { type: 'STRING' },
+              mood: { type: 'STRING', enum: ['auto', 'study', 'shock'] }
+            },
+            required: ['jp', 'zh', 'mood']
+          },
+          temperature: 0.8,
+          maxOutputTokens: 2048
+        }
+      });
+
+      let lastErr = null;
+      for (let i = 0; i < modelQueue.length; i++) {
+        const candidateModel = modelQueue[i];
+        if (i > 0 && typeof onFallbackModel === 'function') {
+          onFallbackModel(candidateModel);
+        }
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent`;
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': aiConfig.apiKey
+          },
+          body: requestBody
+        });
+        const jsonRes = await res.json().catch(() => ({}));
+        if (res.ok) {
+          data = jsonRes;
+          usedModel = candidateModel;
+          break;
+        }
+        const errMsg = (jsonRes && jsonRes.error && jsonRes.error.message) || `HTTP ${res.status}`;
+        lastErr = new Error(errMsg);
+        const isRetryable =
+          [429, 500, 502, 503, 504].includes(res.status) ||
+          /high demand|overloaded|unavailable|quota|rate|resource_exhausted|not found/i.test(errMsg);
+        if (!isRetryable) {
+          throw lastErr;
+        }
+      }
+
+      if (!data) {
+        throw lastErr || new Error('所有備援模型目前皆忙碌，請稍後再試');
+      }
+    } else {
+      throw new Error('未設定 Gemini API Key 或登入代理');
+    }
+
+    if (!silent && usedModel !== aiConfig.model) {
+      showToast(`已自動切換備援模型：${usedModel}`);
+    }
+
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    const answerParts = parts.filter((p) => p && !p.thought && typeof p.text === 'string');
+    const rawText = (answerParts.length ? answerParts : parts)
+      .map((p) => (typeof p?.text === 'string' ? p.text : ''))
+      .join('\n')
+      .trim();
+
+    const cleanText = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+    let parsed = null;
+    try {
+      parsed = JSON.parse(cleanText);
+    } catch (_e) {
+      const match = cleanText.match(/\{[\s\S]*\}/);
+      if (match) {
+        try {
+          parsed = JSON.parse(match[0]);
+        } catch (_e2) {}
+      }
+    }
+
+    if (!parsed && !cleanText) {
+      const reason = data?.candidates?.[0]?.finishReason || 'EMPTY_RESPONSE';
+      throw new Error(`模型未回傳文字（${reason}），請再試一次或切換模型`);
+    }
+
+    return {
+      jp: parsed && parsed.jp ? String(parsed.jp).trim() : cleanText,
+      zh: parsed && parsed.zh ? String(parsed.zh).trim() : cleanText,
+      mood: parsed && parsed.mood ? String(parsed.mood).trim() : 'auto',
+      usedModel
+    };
   }
 
   async function callGeminiAsEchidna(userText) {
@@ -1305,6 +1504,8 @@
     }
     if (isAiBusy) return;
 
+    hasUserSwitchedDialogue = true;
+    isShowingWeatherGreeting = false;
     isAiBusy = true;
     const inputEl = document.getElementById('geminiChatInput');
     const sendBtn = document.getElementById('geminiSendBtn');
@@ -1322,132 +1523,17 @@
       { role: 'user', parts: [{ text: userText }] }
     ];
 
-    const FALLBACK_MODELS = [
-      'gemini-3.5-flash-lite',
-      'gemini-3.8-flash',
-      'gemini-helium',
-      'gemini-4-hydrogen'
-    ];
-    const modelQueue = [
-      aiConfig.model,
-      ...FALLBACK_MODELS.filter((m) => m !== aiConfig.model)
-    ];
-
     try {
-      let data = null;
-      let usedModel = aiConfig.model;
-
-      if (useServerProxy) {
-        const idToken = await window.EchidnaCloud.getIdToken();
-        if (!idToken) {
-          throw new Error('登入憑證無效，請重新登入 Google');
+      const { jp, zh, mood } = await callGeminiJson({
+        systemInstruction: systemPrompt,
+        contents,
+        useLocalKey,
+        useServerProxy,
+        silent: false,
+        onFallbackModel: (candidateModel) => {
+          document.getElementById('zhLine').textContent = `原模型暫時忙碌，自動切換至 ${candidateModel} 重試中……`;
         }
-        const res = await fetch('/api/chat', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${idToken}`
-          },
-          body: JSON.stringify({
-            model: aiConfig.model,
-            systemInstruction: systemPrompt,
-            contents
-          })
-        });
-        const jsonRes = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(jsonRes?.message || jsonRes?.error || `HTTP ${res.status}`);
-        }
-        data = jsonRes.data;
-        usedModel = jsonRes.usedModel || aiConfig.model;
-      } else {
-        const requestBody = JSON.stringify({
-          system_instruction: { parts: [{ text: systemPrompt }] },
-          contents,
-          generationConfig: {
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: 'OBJECT',
-              properties: {
-                jp: { type: 'STRING' },
-                zh: { type: 'STRING' },
-                mood: { type: 'STRING', enum: ['auto', 'study', 'shock'] }
-              },
-              required: ['jp', 'zh', 'mood']
-            },
-            temperature: 0.8,
-            maxOutputTokens: 2048
-          }
-        });
-
-        let lastErr = null;
-        for (let i = 0; i < modelQueue.length; i++) {
-          const candidateModel = modelQueue[i];
-          if (i > 0) {
-            document.getElementById('zhLine').textContent = `原模型暫時忙碌，自動切換至 ${candidateModel} 重試中……`;
-          }
-          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent`;
-          const res = await fetch(endpoint, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-goog-api-key': aiConfig.apiKey
-            },
-            body: requestBody
-          });
-          const jsonRes = await res.json().catch(() => ({}));
-          if (res.ok) {
-            data = jsonRes;
-            usedModel = candidateModel;
-            break;
-          }
-          const errMsg = (jsonRes && jsonRes.error && jsonRes.error.message) || `HTTP ${res.status}`;
-          lastErr = new Error(errMsg);
-          const isRetryable =
-            [429, 500, 502, 503, 504].includes(res.status) ||
-            /high demand|overloaded|unavailable|quota|rate|resource_exhausted|not found/i.test(errMsg);
-          if (!isRetryable) {
-            throw lastErr;
-          }
-        }
-
-        if (!data) {
-          throw lastErr || new Error('所有備援模型目前皆忙碌，請稍後再試');
-        }
-      }
-
-      if (usedModel !== aiConfig.model) {
-        showToast(`已自動切換備援模型：${usedModel}`);
-      }
-
-      const parts = data?.candidates?.[0]?.content?.parts || [];
-      const answerParts = parts.filter((p) => p && !p.thought && typeof p.text === 'string');
-      const rawText = (answerParts.length ? answerParts : parts)
-        .map((p) => (typeof p?.text === 'string' ? p.text : ''))
-        .join('\n')
-        .trim();
-
-      const cleanText = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
-      let parsed = null;
-      try {
-        parsed = JSON.parse(cleanText);
-      } catch (_e) {
-        const match = cleanText.match(/\{[\s\S]*\}/);
-        if (match) {
-          try {
-            parsed = JSON.parse(match[0]);
-          } catch (_e2) {}
-        }
-      }
-
-      if (!parsed && !cleanText) {
-        const reason = data?.candidates?.[0]?.finishReason || 'EMPTY_RESPONSE';
-        throw new Error(`模型未回傳文字（${reason}），請再試一次或切換模型`);
-      }
-
-      const jp = parsed && parsed.jp ? String(parsed.jp).trim() : cleanText;
-      const zh = parsed && parsed.zh ? String(parsed.zh).trim() : cleanText;
-      const mood = parsed && parsed.mood ? String(parsed.mood).trim() : 'auto';
+      });
 
       chatHistory.push({ role: 'user', raw: userText, display: userText });
       chatHistory.push({ role: 'model', raw: JSON.stringify({ jp, zh, mood }), display: zh });
@@ -1564,7 +1650,7 @@
   }
 
   // =========================================================
-  // 8. Utility: Clipboard & Toast
+  // 8. Utility: Toast
   // =========================================================
   let toastTimer = null;
   function showToast(msg) {
@@ -1574,33 +1660,6 @@
     el.classList.add('show');
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
-  }
-
-  function copyText(text) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(
-        () => showToast('已複製到剪貼簿'),
-        () => fallbackCopy(text)
-      );
-    } else {
-      fallbackCopy(text);
-    }
-  }
-
-  function fallbackCopy(text) {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    try {
-      document.execCommand('copy');
-      showToast('已複製到剪貼簿');
-    } catch (_e) {
-      showToast('無法自動複製，請手動選取');
-    }
-    ta.remove();
   }
 
   // =========================================================
@@ -1627,8 +1686,27 @@
     lucide.createIcons();
     tickClock();
     setInterval(tickClock, 1000);
-    updateNeedsBadge();
     updateAiKeyBadge();
+    updateCalendarBadge();
+
+    // Determine whether this is the first open today for the weather outfit greeting
+    const todayKey = getTodayDateKey();
+    try {
+      isFirstOpenToday = localStorage.getItem(WEATHER_GREETING_SEEN_KEY) !== todayKey;
+    } catch (_e) {
+      isFirstOpenToday = true;
+    }
+
+    if (window.EchidnaCalendar) {
+      window.EchidnaCalendar.init({
+        onChange: () => {
+          updateCalendarBadge();
+          if (activePanel === 'calendar' || activePanel === 'account') {
+            renderPanelContent(activePanel);
+          }
+        }
+      });
+    }
 
     // Initialize lazy-loading wardrobe first, then render only the active timeSlot scene
     if (window.EchidnaWardrobe) {
@@ -1637,7 +1715,23 @@
         ambientBgEl: document.getElementById('ambientBg')
       });
     }
-    updateSceneVisuals(true);
+
+    if (isFirstOpenToday) {
+      updateSceneVisuals(false);
+      const cachedToday = loadCachedWeatherGreeting(todayKey);
+      if (cachedToday) {
+        displayWeatherOutfitGreeting(cachedToday);
+        markWeatherGreetingSeen(todayKey);
+      } else {
+        // Show instant weather-checking prompt until live Taipei weather resolves (~200ms)
+        document.getElementById('jpLine').textContent = 'ふむ、今日の台北の天気を確認して、君に合う服装を見てあげよう。';
+        document.getElementById('zhLine').textContent = '嗯，讓我先確認一下今天台北的即時天氣，幫你看看適合怎麼穿吧。';
+        const counterEl = document.getElementById('lineCounter');
+        if (counterEl) counterEl.textContent = '穿搭';
+      }
+    } else {
+      updateSceneVisuals(true);
+    }
 
     // Fetch full 150 greetings & live Taipei weather in parallel
     loadGreetingsData();
@@ -1646,6 +1740,8 @@
     // Scene pills
     document.querySelectorAll('.scene-pill').forEach((btn) => {
       btn.addEventListener('click', () => {
+        hasUserSwitchedDialogue = true;
+        isShowingWeatherGreeting = false;
         sceneMode = btn.getAttribute('data-scene-mode');
         isShocked = false;
         if (shockTimer) clearTimeout(shockTimer);
@@ -1654,7 +1750,7 @@
       });
     });
 
-    // Side panel buttons
+    // Side panel buttons (Calendar & Kanban)
     document.querySelectorAll('.side-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         openPanel(btn.getAttribute('data-panel'));
@@ -1710,7 +1806,18 @@
         onAuthChange: (user) => {
           currentUser = user;
           updateAuthUI();
-          if (activePanel === 'account' || activePanel === 'ai') {
+          if (user) {
+            if (window.EchidnaCalendar && window.EchidnaCloud.hasCalendarAccess()) {
+              window.EchidnaCalendar.refresh();
+            }
+            if (isFirstOpenToday && latestWeather) {
+              enhanceWeatherGreetingWithGemini(latestWeather, getTodayDateKey());
+            }
+          } else if (window.EchidnaCalendar) {
+            window.EchidnaCalendar.reset();
+            updateCalendarBadge();
+          }
+          if (activePanel === 'account' || activePanel === 'ai' || activePanel === 'calendar') {
             renderPanelContent(activePanel);
           }
         },
@@ -1737,8 +1844,17 @@
         onServerConfig: (cfg) => {
           serverGeminiEnabled = Boolean(cfg && cfg.serverGeminiEnabled);
           updateAiKeyBadge();
+          if (serverGeminiEnabled && currentUser && isFirstOpenToday && latestWeather) {
+            enhanceWeatherGreetingWithGemini(latestWeather, getTodayDateKey());
+          }
           if (activePanel === 'ai') {
             renderPanelContent('ai');
+          }
+        },
+        onCalendarAuthChange: () => {
+          updateCalendarBadge();
+          if (activePanel === 'calendar' || activePanel === 'account') {
+            renderPanelContent(activePanel);
           }
         }
       });
@@ -1755,11 +1871,15 @@
       callGeminiAsEchidna(text);
     });
 
-    // Dialogue controls
+    // Dialogue controls (preserves the 150-greeting shuffled loop)
     document.getElementById('dialogueClickArea').addEventListener('click', () => {
+      hasUserSwitchedDialogue = true;
+      isShowingWeatherGreeting = false;
       renderCurrentDialogue(true);
     });
     document.getElementById('nextLineBtn').addEventListener('click', () => {
+      hasUserSwitchedDialogue = true;
+      isShowingWeatherGreeting = false;
       renderCurrentDialogue(true);
     });
     document.getElementById('voicePlayBtn').addEventListener('click', () => {
@@ -1785,29 +1905,7 @@
     const drawerBody = document.getElementById('drawerBody');
     drawerBody.addEventListener('submit', (e) => {
       e.preventDefault();
-      if (e.target.id === 'addNeedForm') {
-        const input = document.getElementById('addNeedInput');
-        const val = input.value.trim();
-        if (!val) return;
-        appData.needs.unshift({ id: 'n' + Date.now(), text: val, tag: '新增', done: false });
-        saveState();
-        updateNeedsBadge();
-        renderPanelContent('needs');
-      } else if (e.target.id === 'addTopicForm') {
-        const input = document.getElementById('addTopicInput');
-        const val = input.value.trim();
-        if (!val) return;
-        appData.topics.unshift({ id: 't' + Date.now(), title: val, status: '靈感', starred: false });
-        saveState();
-        renderPanelContent('topics');
-      } else if (e.target.id === 'addThreadForm') {
-        const input = document.getElementById('addThreadInput');
-        const val = input.value.trim();
-        if (!val) return;
-        appData.threads.unshift({ id: 'th' + Date.now(), text: val, time: '剛剛草擬' });
-        saveState();
-        renderPanelContent('threads');
-      } else if (e.target.id === 'addKanbanForm') {
+      if (e.target.id === 'addKanbanForm') {
         const input = document.getElementById('addKanbanInput');
         const val = input.value.trim();
         if (!val) return;
@@ -1853,67 +1951,7 @@
       const btn = e.target.closest('button');
       if (!btn) return;
 
-      if (btn.hasAttribute('data-toggle-need')) {
-        const id = btn.getAttribute('data-toggle-need');
-        const item = appData.needs.find((n) => n.id === id);
-        if (item) {
-          item.done = !item.done;
-          item.tag = item.done ? '已完成' : '待處理';
-          saveState();
-          updateNeedsBadge();
-          renderPanelContent('needs');
-        }
-      } else if (btn.hasAttribute('data-del-need')) {
-        const id = btn.getAttribute('data-del-need');
-        appData.needs = appData.needs.filter((n) => n.id !== id);
-        saveState();
-        updateNeedsBadge();
-        renderPanelContent('needs');
-      } else if (btn.hasAttribute('data-star-topic')) {
-        const id = btn.getAttribute('data-star-topic');
-        const t = appData.topics.find((x) => x.id === id);
-        if (t) {
-          t.starred = !t.starred;
-          saveState();
-          renderPanelContent('topics');
-        }
-      } else if (btn.hasAttribute('data-cycle-topic')) {
-        const id = btn.getAttribute('data-cycle-topic');
-        const t = appData.topics.find((x) => x.id === id);
-        const order = ['靈感', '待研究', '撰寫中', '已完成'];
-        if (t) {
-          t.status = order[(order.indexOf(t.status) + 1) % order.length];
-          saveState();
-          renderPanelContent('topics');
-        }
-      } else if (btn.hasAttribute('data-del-topic')) {
-        const id = btn.getAttribute('data-del-topic');
-        appData.topics = appData.topics.filter((x) => x.id !== id);
-        saveState();
-        renderPanelContent('topics');
-      } else if (btn.hasAttribute('data-copy-thread')) {
-        const id = btn.getAttribute('data-copy-thread');
-        const post = appData.threads.find((x) => x.id === id);
-        if (post) copyText(post.text);
-      } else if (btn.hasAttribute('data-del-thread')) {
-        const id = btn.getAttribute('data-del-thread');
-        appData.threads = appData.threads.filter((x) => x.id !== id);
-        saveState();
-        renderPanelContent('threads');
-      } else if (btn.hasAttribute('data-x-cat')) {
-        xFilter = btn.getAttribute('data-x-cat');
-        renderPanelContent('xtrends');
-      } else if (btn.hasAttribute('data-save-x')) {
-        const id = btn.getAttribute('data-save-x');
-        const item = appData.xTrends.find((x) => x.id === id);
-        if (item && !item.saved) {
-          item.saved = true;
-          appData.topics.unshift({ id: 't' + Date.now(), title: `${item.tag} ${item.title}`, status: '靈感', starred: true });
-          saveState();
-          renderPanelContent('xtrends');
-          showToast('已加入「選題」靈感庫');
-        }
-      } else if (btn.hasAttribute('data-move-kanban')) {
+      if (btn.hasAttribute('data-move-kanban')) {
         const id = btn.getAttribute('data-move-kanban');
         const k = appData.kanban.find((x) => x.id === id);
         const order = ['todo', 'doing', 'done'];
@@ -1927,11 +1965,29 @@
         appData.kanban = appData.kanban.filter((x) => x.id !== id);
         saveState();
         renderPanelContent('kanban');
-      } else if (btn.id === 'copyWeeklyBtn') {
-        const doneNeeds = appData.needs.filter((n) => n.done).map((n) => `- ${n.text}`).join('\n') || '- （尚無）';
-        const todoNeeds = appData.needs.filter((n) => !n.done).map((n) => `- ${n.text}`).join('\n') || '- （已全部清空）';
-        const report = `【本週進度週報】\n已完成事項：\n${doneNeeds}\n\n待處理事項：\n${todoNeeds}\n\n累積選題數：${appData.topics.length} 篇`;
-        copyText(report);
+      } else if (btn.id === 'calendarRefreshBtn') {
+        if (window.EchidnaCalendar) {
+          window.EchidnaCalendar.refresh({ force: true }).then((r) => {
+            if (r && r.ok) showToast('已更新 Google 行事曆');
+          });
+        }
+      } else if (btn.id === 'calendarAuthBtn') {
+        if (window.EchidnaCalendar) {
+          window.EchidnaCalendar.authorizeAndRefresh().then((r) => {
+            if (r && r.ok) {
+              showToast('已完成 Google 行事曆授權');
+            } else if (r && r.needsStandaloneWindow && r.standaloneUrl) {
+              authPopupFallbackUrl = r.standaloneUrl;
+              openPanel('account');
+              renderPanelContent('account');
+              showToast('請在新視窗開啟頁面完成授權');
+            } else if (r && r.message) {
+              showToast(r.message.slice(0, 36));
+            }
+          });
+        }
+      } else if (btn.id === 'calendarSignInBtn') {
+        handleGoogleSignIn();
       } else if (btn.id === 'triggerNativeInstallBtn' && deferredInstallPrompt) {
         deferredInstallPrompt.prompt();
         deferredInstallPrompt.userChoice.finally(() => {

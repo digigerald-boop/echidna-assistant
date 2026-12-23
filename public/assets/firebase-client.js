@@ -24,6 +24,7 @@ const OperationType = {
 };
 
 const MODEL_ID_REGEX = /^[a-zA-Z0-9._-]{1,64}$/;
+const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly';
 
 let app = null;
 let db = null;
@@ -31,15 +32,124 @@ let auth = null;
 let unsubscribeDoc = null;
 let saveDebounceTimer = null;
 let lastWrittenTimestamp = 0;
-let serverConfig = { serverGeminiEnabled: false };
+let serverConfig = { serverGeminiEnabled: false, googleClientId: '' };
+
+// Strictly in-memory Google Workspace OAuth access token (never persisted to storage)
+let cachedAccessToken = null;
+let tokenExpiryTime = 0;
+let gsiTokenClient = null;
+let gsiClientIdInitialized = '';
+let inFlightGsiRequest = null;
 
 let callbacks = {
   getLocalState: () => ({}),
   onAuthChange: () => {},
   onCloudData: () => {},
   onSyncStatus: () => {},
-  onServerConfig: () => {}
+  onServerConfig: () => {},
+  onCalendarAuthChange: () => {}
 };
+
+function notifyCalendarAuthChange() {
+  try {
+    callbacks.onCalendarAuthChange(hasValidAccessToken());
+  } catch (err) {
+    console.error('onCalendarAuthChange callback error:', err);
+  }
+}
+
+function setAccessToken(token, expiresInSeconds = 3600) {
+  if (typeof token !== 'string' || !token.trim()) return false;
+  const ttlSec = Math.max(60, Number(expiresInSeconds || 3600) - 300);
+  cachedAccessToken = token.trim();
+  tokenExpiryTime = Date.now() + ttlSec * 1000;
+  notifyCalendarAuthChange();
+  return true;
+}
+
+function hasValidAccessToken() {
+  return Boolean(cachedAccessToken && Date.now() < tokenExpiryTime);
+}
+
+function clearAccessToken() {
+  const hadToken = Boolean(cachedAccessToken);
+  cachedAccessToken = null;
+  tokenExpiryTime = 0;
+  if (hadToken) {
+    notifyCalendarAuthChange();
+  }
+}
+
+function ensureGsiTokenClient() {
+  const clientId = (serverConfig.googleClientId || '').trim();
+  if (!clientId) return null;
+  if (!window.google?.accounts?.oauth2?.initTokenClient) return null;
+  if (gsiTokenClient && gsiClientIdInitialized === clientId) return gsiTokenClient;
+  gsiTokenClient = window.google.accounts.oauth2.initTokenClient({
+    client_id: clientId,
+    scope: CALENDAR_SCOPE,
+    callback: () => {}
+  });
+  gsiClientIdInitialized = clientId;
+  return gsiTokenClient;
+}
+
+function requestGsiAccessToken({ prompt = 'consent', hint = '' } = {}) {
+  const client = ensureGsiTokenClient();
+  if (!client) {
+    return Promise.reject(new Error('GSI token client unavailable'));
+  }
+  if (inFlightGsiRequest) return inFlightGsiRequest;
+
+  inFlightGsiRequest = new Promise((resolve, reject) => {
+    let settled = false;
+    const timeoutId = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      inFlightGsiRequest = null;
+      reject(Object.assign(new Error('Google 行事曆授權逾時，請再試一次。'), { code: 'timeout' }));
+    }, 60000);
+
+    client.callback = (resp) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutId);
+      inFlightGsiRequest = null;
+      if (resp?.error) {
+        reject(
+          Object.assign(new Error(resp.error_description || resp.error), {
+            code: resp.error
+          })
+        );
+        return;
+      }
+      if (!resp?.access_token) {
+        reject(Object.assign(new Error('未取得 Google 行事曆存取權杖'), { code: 'missing_token' }));
+        return;
+      }
+      setAccessToken(resp.access_token, Number(resp.expires_in) || 3600);
+      resolve(cachedAccessToken);
+    };
+
+    client.error_callback = (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutId);
+      inFlightGsiRequest = null;
+      reject(
+        Object.assign(new Error(err?.message || err?.type || '使用者取消授權'), {
+          code: err?.type || 'popup_closed'
+        })
+      );
+    };
+
+    const reqOpts = { prompt };
+    if (hint) reqOpts.hint = hint;
+    client.requestAccessToken(reqOpts);
+  });
+
+  return inFlightGsiRequest;
+}
 
 function handleFirestoreError(error, operationType, path) {
   const u = auth ? auth.currentUser : null;
@@ -263,6 +373,7 @@ async function ensureFirebaseInitialized() {
     const cfg = await res.json();
     serverConfig = {
       serverGeminiEnabled: Boolean(cfg.serverGeminiEnabled),
+      googleClientId: typeof cfg.googleClientId === 'string' ? cfg.googleClientId.trim() : '',
       fallbackModels: cfg.fallbackModels || []
     };
     callbacks.onServerConfig(serverConfig);
@@ -285,6 +396,7 @@ async function ensureFirebaseInitialized() {
       }
 
       if (!user) {
+        clearAccessToken();
         if (unsubscribeDoc) {
           unsubscribeDoc();
           unsubscribeDoc = null;
@@ -304,7 +416,7 @@ async function ensureFirebaseInitialized() {
     });
   })().catch((err) => {
     console.warn('Cloud sync initialization skipped (local mode):', err.message);
-    callbacks.onServerConfig({ serverGeminiEnabled: false });
+    callbacks.onServerConfig({ serverGeminiEnabled: false, googleClientId: '' });
     setSyncStatus('local', '本機模式');
   });
   return initializedPromise;
@@ -319,7 +431,7 @@ const EchidnaCloud = {
   async signInWithGoogle() {
     await ensureFirebaseInitialized();
     if (!auth) {
-      return { ok: false, message: 'Firebase 尚未初始化完成' };
+      return { ok: false, message: '登入服務尚未初始化完成' };
     }
 
     const standaloneUrl = new URL(window.location.href);
@@ -330,11 +442,20 @@ const EchidnaCloud = {
     }
 
     const provider = new GoogleAuthProvider();
+    provider.addScope(CALENDAR_SCOPE);
     provider.setCustomParameters({ prompt: 'select_account' });
 
     try {
       const result = await signInWithPopup(auth, provider);
-      return { ok: true, user: result.user };
+      const cred = GoogleAuthProvider.credentialFromResult(result);
+      if (cred?.accessToken) {
+        setAccessToken(cred.accessToken, 3600);
+      }
+      return {
+        ok: true,
+        user: result.user,
+        hasCalendarToken: hasValidAccessToken()
+      };
     } catch (err) {
       const code = err?.code || '';
       const popupIssueCodes = [
@@ -354,7 +475,130 @@ const EchidnaCloud = {
     }
   },
 
+  // Must only be called directly from a user click handler
+  async authorizeCalendar() {
+    await ensureFirebaseInitialized();
+    const userEmail = auth?.currentUser?.email || '';
+
+    // Prefer GSI Token Client when a public OAuth Client ID is explicitly configured
+    if (ensureGsiTokenClient()) {
+      try {
+        await requestGsiAccessToken({ prompt: 'consent', hint: userEmail });
+        return { ok: true, hasCalendarToken: hasValidAccessToken() };
+      } catch (err) {
+        return {
+          ok: false,
+          code: err?.code || 'gsi_error',
+          message: err instanceof Error ? err.message : String(err)
+        };
+      }
+    }
+
+    if (!auth) {
+      return { ok: false, message: '登入服務尚未初始化完成' };
+    }
+
+    const provider = new GoogleAuthProvider();
+    provider.addScope(CALENDAR_SCOPE);
+    const customParams = { prompt: 'consent' };
+    if (userEmail) {
+      customParams.login_hint = userEmail;
+    }
+    provider.setCustomParameters(customParams);
+
+    try {
+      const result = await signInWithPopup(auth, provider);
+      const cred = GoogleAuthProvider.credentialFromResult(result);
+      if (cred?.accessToken) {
+        setAccessToken(cred.accessToken, 3600);
+      }
+      if (!hasValidAccessToken()) {
+        return {
+          ok: false,
+          code: 'missing_token',
+          message: '授權完成但未取得 Google 行事曆權杖，請再試一次。'
+        };
+      }
+      return { ok: true, hasCalendarToken: true };
+    } catch (err) {
+      const code = err?.code || '';
+      const popupIssueCodes = [
+        'auth/popup-blocked',
+        'auth/popup-closed-by-user',
+        'auth/cancelled-popup-request',
+        'auth/unauthorized-domain'
+      ];
+      return {
+        ok: false,
+        code,
+        message: err instanceof Error ? err.message : String(err),
+        needsStandaloneWindow:
+          window.self !== window.top || popupIssueCodes.includes(code),
+        standaloneUrl: getStandaloneUrl()
+      };
+    }
+  },
+
+  hasCalendarAccess() {
+    return hasValidAccessToken();
+  },
+
+  clearCalendarAccess() {
+    clearAccessToken();
+  },
+
+  async fetchCalendarApi(url) {
+    if (!hasValidAccessToken()) {
+      const err = new Error('尚未授權讀取 Google 行事曆，請點擊按鈕完成授權。');
+      err.code = 'NEEDS_AUTH';
+      err.status = 401;
+      throw err;
+    }
+
+    const res = await fetch(url, {
+      headers: {
+        Authorization: `Bearer ${cachedAccessToken}`
+      }
+    });
+
+    if (res.status === 401) {
+      clearAccessToken();
+      const err = new Error('Google 行事曆授權已過期，請重新授權。');
+      err.code = 'TOKEN_EXPIRED';
+      err.status = 401;
+      throw err;
+    }
+
+    if (res.status === 403) {
+      const errJson = await res.json().catch(() => ({}));
+      const upstreamMsg = errJson?.error?.message || '';
+      const isScopeIssue = /insufficient|scope|permission/i.test(upstreamMsg);
+      if (isScopeIssue) {
+        clearAccessToken();
+      }
+      const err = new Error(
+        isScopeIssue
+          ? '尚未勾選「查看 Google 行事曆」唯讀權限，請點擊下方按鈕重新授權。'
+          : upstreamMsg || '無法存取 Google 行事曆（權限不足或 API 受限）。'
+      );
+      err.code = 'FORBIDDEN';
+      err.status = 403;
+      throw err;
+    }
+
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      const err = new Error(errJson?.error?.message || `Google 行事曆連線失敗 (HTTP ${res.status})`);
+      err.code = 'API_ERROR';
+      err.status = res.status;
+      throw err;
+    }
+
+    return res.json();
+  },
+
   async signOutUser() {
+    clearAccessToken();
     if (saveDebounceTimer) {
       clearTimeout(saveDebounceTimer);
       saveDebounceTimer = null;

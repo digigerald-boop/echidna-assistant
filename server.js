@@ -411,8 +411,10 @@ const server = http.createServer(async (req, res) => {
     const serverGeminiEnabled = Boolean(
       process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim()
     );
+    const googleClientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
     return sendJson(res, 200, {
       serverGeminiEnabled,
+      googleClientId,
       fallbackModels: FALLBACK_MODELS,
       firebaseConfig: PUBLIC_FIREBASE_CONFIG
     });

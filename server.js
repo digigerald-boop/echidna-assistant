@@ -1,0 +1,420 @@
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+
+const ROOT_DIR = __dirname;
+const PORT = Number(process.env.PORT) || 8080;
+const HOST = process.env.K_SERVICE ? '0.0.0.0' : '127.0.0.1';
+
+const FALLBACK_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.8-flash',
+  'gemini-helium',
+  'gemini-4-hydrogen'
+];
+const MODEL_ID_REGEX = /^[a-zA-Z0-9._-]{1,64}$/;
+const MAX_BODY_BYTES = 256 * 1024;
+
+const FIREBASE_CERTS_URL =
+  'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+
+let firebaseConfig = {};
+try {
+  firebaseConfig = JSON.parse(
+    fs.readFileSync(path.join(ROOT_DIR, 'firebase-applet-config.json'), 'utf8')
+  );
+} catch (err) {
+  console.warn('Warning: firebase-applet-config.json not loaded:', err.message);
+}
+
+const FIREBASE_PROJECT_ID =
+  process.env.GOOGLE_CLOUD_PROJECT || firebaseConfig.projectId || '';
+
+const PUBLIC_FIREBASE_CONFIG = {
+  apiKey: firebaseConfig.apiKey || '',
+  authDomain: firebaseConfig.authDomain || '',
+  projectId: firebaseConfig.projectId || '',
+  storageBucket: firebaseConfig.storageBucket || '',
+  messagingSenderId: firebaseConfig.messagingSenderId || '',
+  appId: firebaseConfig.appId || '',
+  firestoreDatabaseId: firebaseConfig.firestoreDatabaseId || ''
+};
+
+// Cached Google public X.509 certificates for Firebase ID Token RS256 verification
+let cachedCerts = null;
+let cachedCertsExpiresAt = 0;
+
+async function getFirebasePublicCerts(forceRefresh = false) {
+  const now = Date.now();
+  if (!forceRefresh && cachedCerts && now < cachedCertsExpiresAt) {
+    return cachedCerts;
+  }
+  const res = await fetch(FIREBASE_CERTS_URL);
+  if (!res.ok) {
+    throw new Error(`Failed to fetch Google public certificates (HTTP ${res.status})`);
+  }
+  const certs = await res.json();
+  const cacheControl = res.headers.get('cache-control') || '';
+  const maxAgeMatch = cacheControl.match(/max-age=(\d+)/i);
+  const maxAgeSec = maxAgeMatch ? Math.min(Number(maxAgeMatch[1]), 86400) : 3600;
+  cachedCerts = certs;
+  cachedCertsExpiresAt = now + maxAgeSec * 1000;
+  return certs;
+}
+
+function decodeBase64UrlToBuffer(str) {
+  const normalized = str.replace(/-/g, '+').replace(/_/g, '/');
+  const padLen = (4 - (normalized.length % 4)) % 4;
+  return Buffer.from(normalized + '='.repeat(padLen), 'base64');
+}
+
+async function verifyFirebaseIdToken(idToken) {
+  if (!FIREBASE_PROJECT_ID) {
+    throw new Error('Firebase project ID is not configured on the server.');
+  }
+  const segments = String(idToken || '').split('.');
+  if (segments.length !== 3) {
+    throw new Error('Malformed JWT.');
+  }
+
+  const [headerB64, payloadB64, signatureB64] = segments;
+  let header;
+  let payload;
+  try {
+    header = JSON.parse(decodeBase64UrlToBuffer(headerB64).toString('utf8'));
+    payload = JSON.parse(decodeBase64UrlToBuffer(payloadB64).toString('utf8'));
+  } catch (_err) {
+    throw new Error('Invalid JWT encoding.');
+  }
+
+  if (header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid) {
+    throw new Error('Unsupported JWT header or missing kid.');
+  }
+
+  let certs = await getFirebasePublicCerts(false);
+  let certPem = certs[header.kid];
+  if (!certPem) {
+    certs = await getFirebasePublicCerts(true);
+    certPem = certs[header.kid];
+  }
+  if (!certPem) {
+    throw new Error('Matching Google public certificate not found.');
+  }
+
+  const signingInput = `${headerB64}.${payloadB64}`;
+  const signatureBuf = decodeBase64UrlToBuffer(signatureB64);
+  const verifier = crypto.createVerify('RSA-SHA256');
+  verifier.update(signingInput);
+  verifier.end();
+  if (!verifier.verify(certPem, signatureBuf)) {
+    throw new Error('JWT signature verification failed.');
+  }
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const expectedIssuer = `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`;
+
+  if (typeof payload.exp !== 'number' || payload.exp <= nowSec) {
+    throw new Error('ID token has expired.');
+  }
+  if (typeof payload.iat !== 'number' || payload.iat > nowSec + 300) {
+    throw new Error('Invalid iat claim.');
+  }
+  if (typeof payload.auth_time !== 'number' || payload.auth_time > nowSec + 300) {
+    throw new Error('Invalid auth_time claim.');
+  }
+  if (payload.aud !== FIREBASE_PROJECT_ID) {
+    throw new Error('Invalid aud claim.');
+  }
+  if (payload.iss !== expectedIssuer) {
+    throw new Error('Invalid iss claim.');
+  }
+  if (typeof payload.sub !== 'string' || payload.sub.length === 0 || payload.sub.length > 128) {
+    throw new Error('Invalid sub claim.');
+  }
+
+  return payload;
+}
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon'
+};
+
+function sendJson(res, statusCode, payload, extraHeaders = {}) {
+  const body = JSON.stringify(payload);
+  res.writeHead(statusCode, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    ...extraHeaders
+  });
+  res.end(body);
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let total = 0;
+    req.on('data', (chunk) => {
+      total += chunk.length;
+      if (total > MAX_BODY_BYTES) {
+        reject(Object.assign(new Error('Payload too large'), { statusCode: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      try {
+        const raw = Buffer.concat(chunks).toString('utf8').trim();
+        resolve(raw ? JSON.parse(raw) : {});
+      } catch (_err) {
+        reject(Object.assign(new Error('Invalid JSON payload'), { statusCode: 400 }));
+      }
+    });
+    req.on('error', (err) => reject(err));
+  });
+}
+
+function serveStaticFile(res, baseDir, relPath, cacheControl) {
+  const normalized = path.normalize(relPath).replace(/^(\.\.(\/|\\|$))+/, '');
+  const fullPath = path.resolve(baseDir, normalized);
+  if (!fullPath.startsWith(baseDir + path.sep) && fullPath !== baseDir) {
+    sendJson(res, 403, { error: 'FORBIDDEN' });
+    return;
+  }
+  fs.stat(fullPath, (err, stats) => {
+    if (err || !stats.isFile()) {
+      sendJson(res, 404, { error: 'NOT_FOUND' });
+      return;
+    }
+    const ext = path.extname(fullPath).toLowerCase();
+    const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+    res.writeHead(200, {
+      'Content-Type': contentType,
+      'Content-Length': stats.size,
+      'Cache-Control': cacheControl
+    });
+    fs.createReadStream(fullPath).pipe(res);
+  });
+}
+
+async function handleApiChat(req, res) {
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    return sendJson(res, 503, {
+      error: 'SERVER_GEMINI_KEY_NOT_CONFIGURED',
+      message: '伺服器尚未設定 GEMINI_API_KEY 環境變數，請使用本機 API Key 或於 Cloud Run 設定環境變數。'
+    });
+  }
+
+  const authHeader = req.headers.authorization || '';
+  if (!authHeader.startsWith('Bearer ')) {
+    return sendJson(res, 401, {
+      error: 'UNAUTHENTICATED',
+      message: '請先登入 Google 帳號後再使用伺服器代理。'
+    });
+  }
+
+  const idToken = authHeader.slice(7).trim();
+  if (!idToken) {
+    return sendJson(res, 401, {
+      error: 'UNAUTHENTICATED',
+      message: '缺少有效的登入憑證。'
+    });
+  }
+
+  try {
+    await verifyFirebaseIdToken(idToken);
+  } catch (_err) {
+    return sendJson(res, 401, {
+      error: 'INVALID_TOKEN',
+      message: '登入憑證已失效，請重新登入後再試。'
+    });
+  }
+
+  let body;
+  try {
+    body = await readJsonBody(req);
+  } catch (err) {
+    return sendJson(res, err.statusCode || 400, {
+      error: 'BAD_REQUEST',
+      message: err.message
+    });
+  }
+
+  const requestedModel =
+    typeof body.model === 'string' && MODEL_ID_REGEX.test(body.model.trim())
+      ? body.model.trim()
+      : FALLBACK_MODELS[0];
+  const isTestMode = Boolean(body.testMode);
+
+  let payloadObj;
+  if (isTestMode) {
+    payloadObj = {
+      contents: [{ role: 'user', parts: [{ text: 'Reply with OK' }] }],
+      generationConfig: { maxOutputTokens: 256 }
+    };
+  } else {
+    if (!Array.isArray(body.contents) || body.contents.length === 0 || body.contents.length > 30) {
+      return sendJson(res, 400, {
+        error: 'INVALID_CONTENTS',
+        message: '對話內容格式不正確。'
+      });
+    }
+
+    const sanitizedContents = body.contents.map((entry) => {
+      const role = entry && entry.role === 'model' ? 'model' : 'user';
+      const parts = Array.isArray(entry?.parts)
+        ? entry.parts
+            .filter((p) => p && typeof p.text === 'string')
+            .slice(0, 4)
+            .map((p) => ({ text: p.text.slice(0, 8000) }))
+        : [];
+      return { role, parts };
+    });
+
+    if (sanitizedContents.some((c) => c.parts.length === 0)) {
+      return sendJson(res, 400, {
+        error: 'INVALID_CONTENTS',
+        message: '對話訊息不可為空。'
+      });
+    }
+
+    payloadObj = {
+      contents: sanitizedContents,
+      generationConfig: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: 'OBJECT',
+          properties: {
+            jp: { type: 'STRING' },
+            zh: { type: 'STRING' },
+            mood: { type: 'STRING', enum: ['auto', 'study', 'shock'] }
+          },
+          required: ['jp', 'zh', 'mood']
+        },
+        temperature: 0.8,
+        maxOutputTokens: 2048
+      }
+    };
+
+    if (typeof body.systemInstruction === 'string' && body.systemInstruction.trim()) {
+      payloadObj.system_instruction = {
+        parts: [{ text: body.systemInstruction.slice(0, 6000) }]
+      };
+    }
+  }
+
+  const modelQueue = [
+    requestedModel,
+    ...FALLBACK_MODELS.filter((m) => m !== requestedModel)
+  ];
+  const requestBody = JSON.stringify(payloadObj);
+
+  let lastStatus = 502;
+  let lastMessage = '所有備援模型目前皆忙碌，請稍後再試';
+
+  for (let i = 0; i < modelQueue.length; i++) {
+    const candidateModel = modelQueue[i];
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent`;
+    try {
+      const upstream = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey
+        },
+        body: requestBody
+      });
+      const jsonRes = await upstream.json().catch(() => ({}));
+      if (upstream.ok) {
+        return sendJson(res, 200, {
+          ok: true,
+          usedModel: candidateModel,
+          data: jsonRes
+        });
+      }
+      lastStatus = upstream.status;
+      lastMessage = (jsonRes && jsonRes.error && jsonRes.error.message) || `HTTP ${upstream.status}`;
+      const isRetryable =
+        [429, 500, 502, 503, 504].includes(upstream.status) ||
+        /high demand|overloaded|unavailable|quota|rate|resource_exhausted|not found/i.test(lastMessage);
+      if (!isRetryable) {
+        return sendJson(
+          res,
+          upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502,
+          {
+            error: 'GEMINI_UPSTREAM_ERROR',
+            message: lastMessage
+          }
+        );
+      }
+    } catch (err) {
+      lastStatus = 502;
+      lastMessage = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  return sendJson(
+    res,
+    lastStatus >= 400 && lastStatus < 600 ? lastStatus : 503,
+    {
+      error: 'GEMINI_UNAVAILABLE',
+      message: lastMessage
+    }
+  );
+}
+
+const server = http.createServer(async (req, res) => {
+  const reqUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+  const pathname = reqUrl.pathname;
+
+  if (req.method === 'GET' && pathname === '/healthz') {
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (req.method === 'GET' && pathname === '/api/config') {
+    const serverGeminiEnabled = Boolean(
+      process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim()
+    );
+    return sendJson(res, 200, {
+      serverGeminiEnabled,
+      fallbackModels: FALLBACK_MODELS,
+      firebaseConfig: PUBLIC_FIREBASE_CONFIG
+    });
+  }
+
+  if (req.method === 'POST' && pathname === '/api/chat') {
+    return handleApiChat(req, res);
+  }
+
+  if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
+    return serveStaticFile(res, ROOT_DIR, 'index.html', 'no-cache');
+  }
+
+  if (req.method === 'GET' && pathname.startsWith('/assets/')) {
+    const rel = decodeURIComponent(pathname.slice('/assets/'.length));
+    return serveStaticFile(res, path.join(ROOT_DIR, 'public', 'assets'), rel, 'public, max-age=3600');
+  }
+
+  if (req.method === 'GET' && pathname.startsWith('/images/')) {
+    const rel = decodeURIComponent(pathname.slice('/images/'.length));
+    return serveStaticFile(res, path.join(ROOT_DIR, 'images'), rel, 'public, max-age=604800');
+  }
+
+  return sendJson(res, 404, { error: 'NOT_FOUND' });
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(`Echidna Assistant listening on http://localhost:${PORT}`);
+});

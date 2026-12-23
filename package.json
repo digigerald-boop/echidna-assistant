@@ -1,0 +1,12 @@
+{
+  "name": "echidna-assistant",
+  "version": "2.0.0",
+  "description": "艾姬多娜 ECHIDNA 個人助理 — 支援跨裝置雲端同步與安全 Gemini 代理的全端 Web App",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

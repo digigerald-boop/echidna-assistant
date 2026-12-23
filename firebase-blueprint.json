@@ -1,0 +1,85 @@
+{
+  "entities": {
+    "UserAppState": {
+      "title": "User Application State",
+      "description": "Per-user synced workspace panels, recent AI chat history, and non-secret AI preferences for Echidna Assistant.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID owning this state document.",
+          "maxLength": 128
+        },
+        "needs": {
+          "type": "array",
+          "description": "Priority action items list (max 200 items).",
+          "maxItems": 200
+        },
+        "topics": {
+          "type": "array",
+          "description": "Content and research topic ideas list (max 200 items).",
+          "maxItems": 200
+        },
+        "threads": {
+          "type": "array",
+          "description": "Threads post drafts list (max 200 items).",
+          "maxItems": 200
+        },
+        "xTrends": {
+          "type": "array",
+          "description": "Tracked X trend items list (max 100 items).",
+          "maxItems": 100
+        },
+        "kanban": {
+          "type": "array",
+          "description": "Personal task kanban cards list (max 200 items).",
+          "maxItems": 200
+        },
+        "chatHistory": {
+          "type": "array",
+          "description": "Recent Echidna Gemini chat turns (max 40 entries).",
+          "maxItems": 40
+        },
+        "aiPreferences": {
+          "type": "object",
+          "description": "Non-secret Gemini preferences (model, autoSpeak, shareContext). Never contains apiKey.",
+          "properties": {
+            "model": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[a-zA-Z0-9._-]+$"
+            },
+            "autoSpeak": {
+              "type": "boolean"
+            },
+            "shareContext": {
+              "type": "boolean"
+            }
+          },
+          "required": ["model", "autoSpeak", "shareContext"]
+        },
+        "updatedAt": {
+          "type": "integer",
+          "description": "Unix epoch milliseconds of the last update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "needs",
+        "topics",
+        "threads",
+        "xTrends",
+        "kanban",
+        "chatHistory",
+        "aiPreferences",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{uid}/state/appData": {
+      "schema": "UserAppState",
+      "description": "User-isolated application state document synced across devices after Google Sign-In."
+    }
+  }
+}

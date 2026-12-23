@@ -4,6 +4,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 const ROOT_DIR = __dirname;
+const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 const PORT = Number(process.env.PORT) || 8080;
 const HOST = process.env.K_SERVICE ? '0.0.0.0' : '127.0.0.1';
 
@@ -142,6 +143,7 @@ const MIME_TYPES = {
   '.mjs': 'application/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
@@ -185,11 +187,23 @@ function readJsonBody(req) {
   });
 }
 
-function serveStaticFile(res, baseDir, relPath, cacheControl) {
-  const normalized = path.normalize(relPath).replace(/^(\.\.(\/|\\|$))+/, '');
+function serveStaticFile(res, baseDir, relPath, cacheControl, extraHeaders = {}) {
+  let decoded;
+  try {
+    decoded = decodeURIComponent(relPath);
+  } catch (_err) {
+    sendJson(res, 400, { error: 'BAD_PATH' });
+    return;
+  }
+  const normalized = path.normalize(decoded).replace(/^(\.\.(\/|\\|$))+/, '');
   const fullPath = path.resolve(baseDir, normalized);
   if (!fullPath.startsWith(baseDir + path.sep) && fullPath !== baseDir) {
     sendJson(res, 403, { error: 'FORBIDDEN' });
+    return;
+  }
+  // Never serve dotfiles (e.g. .gitkeep)
+  if (path.basename(fullPath).startsWith('.')) {
+    sendJson(res, 404, { error: 'NOT_FOUND' });
     return;
   }
   fs.stat(fullPath, (err, stats) => {
@@ -202,10 +216,20 @@ function serveStaticFile(res, baseDir, relPath, cacheControl) {
     res.writeHead(200, {
       'Content-Type': contentType,
       'Content-Length': stats.size,
-      'Cache-Control': cacheControl
+      'Cache-Control': cacheControl,
+      ...extraHeaders
     });
     fs.createReadStream(fullPath).pipe(res);
   });
+}
+
+function cacheControlForPublicPath(pathname) {
+  if (pathname.startsWith('/images/')) return 'public, max-age=604800';
+  if (pathname.startsWith('/data/')) return 'public, max-age=300';
+  if (pathname.startsWith('/css/') || pathname.startsWith('/js/') || pathname.startsWith('/assets/')) {
+    return 'public, max-age=3600';
+  }
+  return 'public, max-age=3600';
 }
 
 async function handleApiChat(req, res) {
@@ -398,18 +422,27 @@ const server = http.createServer(async (req, res) => {
     return handleApiChat(req, res);
   }
 
+  // Root PWA & HTML endpoints
   if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
     return serveStaticFile(res, ROOT_DIR, 'index.html', 'no-cache');
   }
 
-  if (req.method === 'GET' && pathname.startsWith('/assets/')) {
-    const rel = decodeURIComponent(pathname.slice('/assets/'.length));
-    return serveStaticFile(res, path.join(ROOT_DIR, 'public', 'assets'), rel, 'public, max-age=3600');
+  if (req.method === 'GET' && pathname === '/manifest.json') {
+    return serveStaticFile(res, ROOT_DIR, 'manifest.json', 'public, max-age=3600', {
+      'Content-Type': 'application/manifest+json; charset=utf-8'
+    });
   }
 
-  if (req.method === 'GET' && pathname.startsWith('/images/')) {
-    const rel = decodeURIComponent(pathname.slice('/images/'.length));
-    return serveStaticFile(res, path.join(ROOT_DIR, 'images'), rel, 'public, max-age=604800');
+  if (req.method === 'GET' && pathname === '/sw.js') {
+    return serveStaticFile(res, ROOT_DIR, 'sw.js', 'no-cache', {
+      'Service-Worker-Allowed': '/'
+    });
+  }
+
+  // Serve all static assets from public/ (css, js, data, assets, images)
+  if (req.method === 'GET' && pathname.length > 1) {
+    const relPath = pathname.slice(1);
+    return serveStaticFile(res, PUBLIC_DIR, relPath, cacheControlForPublicPath(pathname));
   }
 
   return sendJson(res, 404, { error: 'NOT_FOUND' });

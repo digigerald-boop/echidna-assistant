@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "defaultOutfitByTimeSlot": {
+    "day": "day_teaparty",
+    "sunset": "sunset_teaparty",
+    "night": "night_starrysky",
+    "study": "study_working",
+    "shock": "day_shock_easteregg"
+  },
+  "outfits": [
+    {
+      "id": "day_teaparty",
+      "name": "日間茶會・黑洋裝",
+      "image": "/images/scenes/01_day_teaparty.webp",
+      "timeSlot": "day",
+      "weatherTag": ["clear", "partly-cloudy", "cloudy"],
+      "isEasterEgg": false,
+      "spinOnClick": false,
+      "themeColor": "#3d7ab8",
+      "statusLabel": "茶會中",
+      "quote": {
+        "jp": "おはよう。今日も新しい知識を集める準備はできているかい？まずは紅茶でもどうぞ。",
+        "zh": "早安。今天也準備好一起蒐集新的知識了嗎？先喝杯紅茶再開始吧。"
+      }
+    },
+    {
+      "id": "day_shock_easteregg",
+      "name": "茶會驚嚇・噴茶飛書",
+      "image": "/images/scenes/02_day_shock_easteregg.webp",
+      "timeSlot": "day",
+      "weatherTag": ["any"],
+      "isEasterEgg": true,
+      "spinOnClick": false,
+      "themeColor": "#3d7ab8",
+      "statusLabel": "大驚失色！",
+      "quote": {
+        "jp": "きゃっ！？ちょ、ちょっと待ってくれ！急に突くなんて反則だよ、紅茶がこぼれちゃったじゃないか！",
+        "zh": "呀！？等、等一下啦！突然戳我太犯規了，紅茶都灑出來了不是嗎！"
+      }
+    },
+    {
+      "id": "sunset_teaparty",
+      "name": "黃昏品茶・晚霞洋傘",
+      "image": "/images/scenes/03_sunset_teaparty.webp",
+      "timeSlot": "sunset",
+      "weatherTag": ["clear", "partly-cloudy", "cloudy"],
+      "isEasterEgg": false,
+      "spinOnClick": false,
+      "themeColor": "#a86452",
+      "statusLabel": "黃昏品茶",
+      "quote": {
+        "jp": "夕焼けが綺麗だね。そろそろ今日の成果を振り返りながら、一息つく時間だよ。",
+        "zh": "晚霞真美呢。差不多是邊回顧今天的成果、邊喘口氣喝杯茶的時候了。"
+      }
+    },
+    {
+      "id": "night_starrysky",
+      "name": "星空休憩・夜色草原",
+      "image": "/images/scenes/04_night_starrysky.webp",
+      "timeSlot": "night",
+      "weatherTag": ["clear", "cloudy", "rain"],
+      "isEasterEgg": false,
+      "spinOnClick": false,
+      "themeColor": "#10182e",
+      "statusLabel": "星空休憩",
+      "quote": {
+        "jp": "こんばんは。満天の星の下で、今夜はどんな知的な話をしようか。",
+        "zh": "晚安。在這片滿天星斗之下，今晚我們要聊些什麼充滿知性的話題呢？"
+      }
+    },
+    {
+      "id": "study_working",
+      "name": "書房專注・執務模式",
+      "image": "/images/scenes/05_study_working.webp",
+      "timeSlot": "study",
+      "weatherTag": ["any", "rain", "fog"],
+      "isEasterEgg": false,
+      "spinOnClick": false,
+      "themeColor": "#1c2233",
+      "statusLabel": "書房專注",
+      "quote": {
+        "jp": "よし、書斎で集中する時間だね。必要な資料は私がすぐに取り出してあげるよ。",
+        "zh": "好了，該在書房專心工作囉。需要的資料我馬上幫你找出來。"
+      }
+    }
+  ]
+}

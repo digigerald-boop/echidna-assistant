@@ -1,0 +1,271 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+JP:wght@500;600;700&display=swap');
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: #0b0d14;
+  color: #1f2937;
+}
+
+.font-jp {
+  font-family: 'Noto Serif JP', 'Noto Sans TC', serif;
+}
+
+/* Ambient desktop backdrop */
+.ambient-bg {
+  position: fixed;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  filter: blur(36px) brightness(0.38) saturate(1.15);
+  transform: scale(1.12);
+  transition: background-image 0.65s ease;
+  z-index: 0;
+}
+
+/* Main phone-like stage on desktop, full-bleed on mobile */
+.stage-wrapper {
+  position: relative;
+  z-index: 1;
+  height: 100dvh;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+@media (min-width: 540px) {
+  .stage-wrapper {
+    padding: 16px;
+  }
+}
+
+.stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  max-width: 440px;
+  max-height: 920px;
+  overflow: hidden;
+  background: #111827;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+@media (min-width: 540px) {
+  .stage {
+    border-radius: 30px;
+    height: min(94dvh, 880px);
+    width: min(100%, calc(min(94dvh, 880px) * 9 / 16));
+    min-width: 370px;
+    max-width: 460px;
+  }
+}
+
+/* Sprite layers for smooth cross-fade & lazy loading */
+.sprite-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.sprite-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  opacity: 0;
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s ease;
+  pointer-events: none;
+  user-select: none;
+}
+
+.sprite-layer.active {
+  opacity: 1;
+}
+
+/* Reserved animation hook for future outfit spinOnClick interaction */
+.sprite-layer.outfit-spin {
+  animation: outfitSpin 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes outfitSpin {
+  0% { transform: scale(1) rotateY(0deg); }
+  50% { transform: scale(1.03) rotateY(180deg); }
+  100% { transform: scale(1) rotateY(360deg); }
+}
+
+.stage.shock-shake {
+  animation: shockShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+@keyframes shockShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  15% { transform: translate3d(-5px, -3px, 0) rotate(-0.6deg); }
+  35% { transform: translate3d(6px, 2px, 0) rotate(0.6deg); }
+  55% { transform: translate3d(-4px, 2px, 0) rotate(-0.4deg); }
+  75% { transform: translate3d(3px, -2px, 0) rotate(0.3deg); }
+}
+
+/* Glassmorphism panels matching the Muse reference aesthetic */
+.glass-card {
+  background: rgba(246, 244, 238, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+}
+
+.glass-btn {
+  background: rgba(246, 244, 238, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.22);
+  transition: transform 0.16s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.glass-btn:hover {
+  background: rgba(255, 255, 255, 0.96);
+  transform: translateY(-2px) scale(1.04);
+  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.28);
+}
+
+.glass-btn:active {
+  transform: scale(0.95);
+}
+
+.glass-btn.is-active {
+  background: #233b54;
+  color: #ffffff;
+  border-color: rgba(191, 219, 254, 0.75);
+}
+
+.glass-btn.is-active svg {
+  color: #ffffff;
+}
+
+.dialogue-box {
+  background: rgba(246, 243, 236, 0.90);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.28);
+}
+
+/* Slide-up drawer for work panels */
+.drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 14, 24, 0.42);
+  backdrop-filter: blur(3px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+  z-index: 30;
+}
+
+.drawer-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.drawer-sheet {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  max-height: 66%;
+  background: rgba(249, 247, 242, 0.96);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 22px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.42);
+  transform: translateY(108%);
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.drawer-sheet.open {
+  transform: translateY(0);
+}
+
+/* Subtle scrollbar inside drawer */
+.thin-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+
+.thin-scroll::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.32);
+  border-radius: 9999px;
+}
+
+/* Floating sparkle feedback when poking Echidna */
+.poke-ripple {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  margin-left: -24px;
+  margin-top: -24px;
+  border-radius: 9999px;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  background: radial-gradient(circle, rgba(167, 243, 208, 0.45) 0%, transparent 70%);
+  pointer-events: none;
+  z-index: 25;
+  animation: pokePop 0.55s ease-out forwards;
+}
+
+@keyframes pokePop {
+  0% { transform: scale(0.35); opacity: 1; }
+  100% { transform: scale(2.1); opacity: 0; }
+}
+
+/* Toast */
+.toast-pill {
+  position: absolute;
+  top: 132px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-10px);
+  background: rgba(23, 32, 48, 0.9);
+  color: #f8fafc;
+  padding: 7px 14px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+  z-index: 50;
+  white-space: nowrap;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+}
+
+.toast-pill.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.pwa-safe-top {
+  top: calc(12px + env(safe-area-inset-top, 0px));
+}
+
+.pwa-safe-bottom {
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+}

@@ -427,7 +427,7 @@
 
         <!-- Dialogue Card -->
         <div class="dialogue-box rounded-2xl pt-5 pb-3 px-4">
-          <div id="dialogueClickArea" class="cursor-pointer select-none min-h-[68px]">
+          <div id="dialogueClickArea" class="cursor-pointer select-none min-h-[68px] max-h-[126px] overflow-y-auto thin-scroll pr-1">
             <p id="jpLine" class="font-jp text-[16px] leading-[1.55] font-semibold text-slate-900">
               おはよう。今日も新しい知識を集める準備はできているかい？
             </p>
@@ -2149,8 +2149,17 @@
             contents,
             generationConfig: {
               responseMimeType: 'application/json',
-              temperature: 0.85,
-              maxOutputTokens: 320
+              responseSchema: {
+                type: 'OBJECT',
+                properties: {
+                  jp: { type: 'STRING' },
+                  zh: { type: 'STRING' },
+                  mood: { type: 'STRING', enum: ['auto', 'study', 'shock'] }
+                },
+                required: ['jp', 'zh', 'mood']
+              },
+              temperature: 0.8,
+              maxOutputTokens: 2048
             }
           })
         });
@@ -2161,17 +2170,31 @@
           throw new Error(errMsg);
         }
 
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const parts = data?.candidates?.[0]?.content?.parts || [];
+        const answerParts = parts.filter((p) => p && !p.thought && typeof p.text === 'string');
+        const rawText = (answerParts.length ? answerParts : parts)
+          .map((p) => (typeof p?.text === 'string' ? p.text : ''))
+          .join('\n')
+          .trim();
+
+        const cleanText = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
         let parsed = null;
         try {
-          parsed = JSON.parse(rawText);
+          parsed = JSON.parse(cleanText);
         } catch (e) {
-          const match = rawText.match(/\{[\s\S]*\}/);
-          if (match) parsed = JSON.parse(match[0]);
+          const match = cleanText.match(/\{[\s\S]*\}/);
+          if (match) {
+            try { parsed = JSON.parse(match[0]); } catch (e2) {}
+          }
         }
 
-        const jp = (parsed && parsed.jp) ? String(parsed.jp).trim() : 'なるほど、興味深い話だね。';
-        const zh = (parsed && parsed.zh) ? String(parsed.zh).trim() : (rawText.trim() || '原來如此，真是個有趣的話題呢。');
+        if (!parsed && !cleanText) {
+          const reason = data?.candidates?.[0]?.finishReason || 'EMPTY_RESPONSE';
+          throw new Error(`模型未回傳文字（${reason}），請再試一次或切換模型`);
+        }
+
+        const jp = (parsed && parsed.jp) ? String(parsed.jp).trim() : cleanText;
+        const zh = (parsed && parsed.zh) ? String(parsed.zh).trim() : cleanText;
         const mood = (parsed && parsed.mood) ? String(parsed.mood).trim() : 'auto';
 
         chatHistory.push({ role: 'user', raw: userText, display: userText });
@@ -2245,7 +2268,7 @@
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
           body: JSON.stringify({
             contents: [{ role: 'user', parts: [{ text: 'Reply with OK' }] }],
-            generationConfig: { maxOutputTokens: 16 }
+            generationConfig: { maxOutputTokens: 256 }
           })
         });
         if (!res.ok) {

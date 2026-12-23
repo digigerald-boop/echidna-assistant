@@ -1,0 +1,122 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// Collection /users/{userId}/state/{docId} (docId == 'appData') ->
+//   ownerId: string (required, immutable, == userId, size 1..128)
+//   needs: list (required, size <= 200)
+//   topics: list (required, size <= 200)
+//   threads: list (required, size <= 200)
+//   xTrends: list (required, size <= 100)
+//   kanban: list (required, size <= 200)
+//   chatHistory: list (required, size <= 40)
+//   aiPreferences: map (required, only keys: model (string 1..64), autoSpeak (bool), shareContext (bool); never apiKey)
+//   updatedAt: int (required, > 0)
+//
+// Access Matrix:
+// /users/{userId}/state/{docId} ->
+//   get: owner only (isOwner(userId) && docId == 'appData')
+//   list: denied (single-document path only)
+//   create: owner only (isOwner(userId) && docId == 'appData' && request.resource.data.ownerId == userId && isValidUserAppState(request.resource.data))
+//   update: owner only (isOwner(userId) && docId == 'appData' && resource.data.ownerId == userId && areImmutableFieldsUnchanged(['ownerId']) && isValidUserAppState(request.resource.data))
+//   delete: owner only (isOwner(userId) && docId == 'appData' && resource.data.ownerId == userId)
+// All other paths -> denied by default.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidAiPreferences(prefs) {
+      return prefs is map
+        && hasRequiredFields(prefs, ['model', 'autoSpeak', 'shareContext'])
+        && hasOnlyAllowedFields(prefs, ['model', 'autoSpeak', 'shareContext'])
+        && prefs.model is string
+        && prefs.model.size() > 0
+        && prefs.model.size() <= 64
+        && prefs.model.matches("^[a-zA-Z0-9._-]+$")
+        && prefs.autoSpeak is bool
+        && prefs.shareContext is bool;
+    }
+
+    function isValidUserAppState(data) {
+      return hasRequiredFields(data, [
+          'ownerId',
+          'needs',
+          'topics',
+          'threads',
+          'xTrends',
+          'kanban',
+          'chatHistory',
+          'aiPreferences',
+          'updatedAt'
+        ])
+        && hasOnlyAllowedFields(data, [
+          'ownerId',
+          'needs',
+          'topics',
+          'threads',
+          'xTrends',
+          'kanban',
+          'chatHistory',
+          'aiPreferences',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() > 0
+        && data.ownerId.size() <= 128
+        && data.needs is list
+        && data.needs.size() <= 200
+        && data.topics is list
+        && data.topics.size() <= 200
+        && data.threads is list
+        && data.threads.size() <= 200
+        && data.xTrends is list
+        && data.xTrends.size() <= 100
+        && data.kanban is list
+        && data.kanban.size() <= 200
+        && data.chatHistory is list
+        && data.chatHistory.size() <= 40
+        && isValidAiPreferences(data.aiPreferences)
+        && data.updatedAt is int
+        && data.updatedAt > 0;
+    }
+
+    match /users/{userId}/state/{docId} {
+      allow get: if isOwner(userId) && docId == 'appData';
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && docId == 'appData'
+        && request.resource.data.ownerId == userId
+        && isValidUserAppState(request.resource.data);
+      allow update: if isOwner(userId)
+        && docId == 'appData'
+        && resource.data.ownerId == userId
+        && areImmutableFieldsUnchanged(['ownerId'])
+        && isValidUserAppState(request.resource.data);
+      allow delete: if isOwner(userId)
+        && docId == 'appData'
+        && resource.data.ownerId == userId;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

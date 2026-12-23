@@ -413,19 +413,95 @@ async function handleApiChat(req, res) {
   );
 }
 
-function extractInlineAudio(jsonRes) {
-  const parts = jsonRes?.candidates?.[0]?.content?.parts;
-  if (!Array.isArray(parts)) return null;
-  for (const part of parts) {
-    const inline = part?.inlineData || part?.inline_data;
-    if (inline && typeof inline.data === 'string' && inline.data.length > 0) {
-      return {
-        audioBase64: inline.data,
-        mimeType: inline.mimeType || inline.mime_type || 'audio/wav'
-      };
+function extractPcmFromWav(buf) {
+  if (buf.length >= 44 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WAVE') {
+    let offset = 12;
+    while (offset + 8 <= buf.length) {
+      const id = buf.toString('ascii', offset, offset + 4);
+      const size = buf.readUInt32LE(offset + 4);
+      if (id === 'data') {
+        const end = Math.min(buf.length, offset + 8 + size);
+        return {
+          sampleRate: buf.readUInt32LE(24),
+          numChannels: buf.readUInt16LE(22),
+          bitsPerSample: buf.readUInt16LE(34),
+          pcm: buf.subarray(offset + 8, end)
+        };
+      }
+      offset += 8 + size + (size % 2);
     }
   }
   return null;
+}
+
+function wrapPcmAsWav(pcmBuf, sampleRate = 24000, numChannels = 1, bitsPerSample = 16) {
+  const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+  const blockAlign = numChannels * (bitsPerSample / 8);
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0, 'ascii');
+  header.writeUInt32LE(36 + pcmBuf.length, 4);
+  header.write('WAVE', 8, 'ascii');
+  header.write('fmt ', 12, 'ascii');
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(numChannels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(bitsPerSample, 34);
+  header.write('data', 36, 'ascii');
+  header.writeUInt32LE(pcmBuf.length, 40);
+  return Buffer.concat([header, pcmBuf]);
+}
+
+function extractInlineAudio(jsonRes) {
+  const parts = jsonRes?.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts)) return null;
+  const audioParts = [];
+  for (const part of parts) {
+    const inline = part?.inlineData || part?.inline_data;
+    if (inline && typeof inline.data === 'string' && inline.data.length > 0) {
+      audioParts.push({
+        data: inline.data,
+        mimeType: inline.mimeType || inline.mime_type || 'audio/wav'
+      });
+    }
+  }
+  if (audioParts.length === 0) return null;
+  if (audioParts.length === 1) {
+    return {
+      audioBase64: audioParts[0].data,
+      mimeType: audioParts[0].mimeType
+    };
+  }
+
+  // Merge multi-part WAV or raw PCM audio cleanly
+  const firstMime = String(audioParts[0].mimeType || 'audio/wav').toLowerCase();
+  const buffers = audioParts.map((p) => Buffer.from(p.data, 'base64'));
+  if (firstMime.includes('l16') || firstMime.includes('pcm')) {
+    return {
+      audioBase64: Buffer.concat(buffers).toString('base64'),
+      mimeType: audioParts[0].mimeType
+    };
+  }
+  const parsedWavs = buffers.map(extractPcmFromWav);
+  if (parsedWavs.every(Boolean)) {
+    const mergedPcm = Buffer.concat(parsedWavs.map((w) => w.pcm));
+    const mergedWav = wrapPcmAsWav(
+      mergedPcm,
+      parsedWavs[0].sampleRate || 24000,
+      parsedWavs[0].numChannels || 1,
+      parsedWavs[0].bitsPerSample || 16
+    );
+    return {
+      audioBase64: mergedWav.toString('base64'),
+      mimeType: 'audio/wav'
+    };
+  }
+  return {
+    audioBase64: audioParts[0].data,
+    mimeType: audioParts[0].mimeType
+  };
 }
 
 async function handleApiTts(req, res) {

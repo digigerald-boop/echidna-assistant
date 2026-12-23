@@ -374,9 +374,80 @@
   // =========================================================
   // 3. Shock Easter Egg & Outfit Click Interaction
   // =========================================================
+  let shockMinTimer = null;
+  let shockMaxTimer = null;
+  let shockAfterVoiceTimer = null;
+  let shockRecoveryState = null;
+
+  function cancelShockRecovery() {
+    if (shockTimer) {
+      clearTimeout(shockTimer);
+      shockTimer = null;
+    }
+    if (shockMinTimer) {
+      clearTimeout(shockMinTimer);
+      shockMinTimer = null;
+    }
+    if (shockMaxTimer) {
+      clearTimeout(shockMaxTimer);
+      shockMaxTimer = null;
+    }
+    if (shockAfterVoiceTimer) {
+      clearTimeout(shockAfterVoiceTimer);
+      shockAfterVoiceTimer = null;
+    }
+    shockRecoveryState = null;
+  }
+
+  function finishShockRecoveryNow() {
+    const state = shockRecoveryState;
+    cancelShockRecovery();
+    if (!isShocked) return;
+    isShocked = false;
+    updateSceneVisuals(Boolean(state && state.refreshDialogueAfter));
+  }
+
+  function tryCompleteShockRecovery() {
+    if (!shockRecoveryState || !isShocked) return;
+    if (shockRecoveryState.minElapsed && shockRecoveryState.voiceDone) {
+      if (shockAfterVoiceTimer) clearTimeout(shockAfterVoiceTimer);
+      shockAfterVoiceTimer = setTimeout(() => {
+        finishShockRecoveryNow();
+      }, 950);
+    }
+  }
+
+  function notifyShockVoiceEnded() {
+    if (!shockRecoveryState) return;
+    shockRecoveryState.voiceDone = true;
+    tryCompleteShockRecovery();
+  }
+
+  function scheduleShockRecovery({ refreshDialogueAfter = true, waitForVoice = true, minMs = 3200, maxMs = 45000 } = {}) {
+    cancelShockRecovery();
+    const shouldWaitVoice = Boolean(waitForVoice && !isMuted);
+    shockRecoveryState = {
+      refreshDialogueAfter,
+      minElapsed: false,
+      voiceDone: !shouldWaitVoice
+    };
+
+    shockMinTimer = setTimeout(() => {
+      if (!shockRecoveryState) return;
+      shockRecoveryState.minElapsed = true;
+      tryCompleteShockRecovery();
+    }, shouldWaitVoice ? minMs : 5200);
+
+    // Generous safety ceiling so the stage can never get stuck if audio events fail to fire
+    shockMaxTimer = setTimeout(() => {
+      finishShockRecoveryNow();
+    }, maxMs);
+  }
+
   function triggerShockEasterEgg(clientX, clientY) {
     hasUserSwitchedDialogue = true;
     isShowingWeatherGreeting = false;
+    cancelShockRecovery();
     if (activePanel) closeDrawer();
 
     // Future wardrobe hook: if current outfit has spinOnClick enabled, play spin
@@ -402,14 +473,9 @@
 
     updateSceneVisuals(false);
     renderCurrentDialogue(true);
-    playCurrentVoice();
+    scheduleShockRecovery({ refreshDialogueAfter: true, waitForVoice: true });
+    playCurrentVoice(null, { onEnded: notifyShockVoiceEnded });
     showToast('觸發彩蛋：大驚噴茶飛書！');
-
-    if (shockTimer) clearTimeout(shockTimer);
-    shockTimer = setTimeout(() => {
-      isShocked = false;
-      updateSceneVisuals(true);
-    }, 4800);
   }
 
   // =========================================================
@@ -691,12 +757,13 @@
   // =========================================================
   let isMuted = false;
   let isPlayingVoice = false;
+  let voiceSessionCounter = 0;
   let voiceProgressTimer = null;
   let voiceFallbackTimeout = null;
   let ttsAudioEl = null;
   let ttsAbortController = null;
-  const ttsAudioCache = new Map(); // cacheKey -> objectUrl (max 40 clips)
-  const MAX_TTS_CACHE = 40;
+  const ttsAudioCache = new Map(); // cacheKey -> objectUrl (max 60 clips)
+  const MAX_TTS_CACHE = 60;
 
   function refreshIcons(root) {
     if (window.lucide && typeof window.lucide.createIcons === 'function') {
@@ -724,6 +791,7 @@
   }
 
   function stopVoicePlayback(resetBar = true) {
+    voiceSessionCounter++;
     if (ttsAbortController) {
       try {
         ttsAbortController.abort();
@@ -756,6 +824,51 @@
     setVoiceUI(false, resetBar ? 0 : null, false);
   }
 
+  // Split long Japanese lines at natural sentence boundaries so neither Gemini TTS nor
+  // Chrome Web Speech API ever truncates long utterances, while speeding up first audio.
+  function splitIntoSpeechChunks(text, maxChunkLen = 58) {
+    const clean = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!clean) return [];
+    if (clean.length <= maxChunkLen) return [clean];
+
+    const rawSentences = clean.match(/[^。！？!?.\n]+[。！？!?.\n]*/g) || [clean];
+    const expanded = [];
+    rawSentences.forEach((raw) => {
+      const s = raw.trim();
+      if (!s) return;
+      if (s.length <= maxChunkLen + 14) {
+        expanded.push(s);
+        return;
+      }
+      // Split extra-long single sentences gently at Japanese/Chinese commas
+      const clauses = s.match(/[^、，,]+[、，,]*/g) || [s];
+      let buf = '';
+      clauses.forEach((c) => {
+        if (buf && buf.length + c.length > maxChunkLen) {
+          expanded.push(buf.trim());
+          buf = c;
+        } else {
+          buf += c;
+        }
+      });
+      if (buf.trim()) expanded.push(buf.trim());
+    });
+
+    // Merge consecutive short sentences up to maxChunkLen for smooth natural cadence
+    const chunks = [];
+    let current = '';
+    expanded.forEach((seg) => {
+      if (current && current.length + seg.length > maxChunkLen) {
+        chunks.push(current);
+        current = seg;
+      } else {
+        current += seg;
+      }
+    });
+    if (current) chunks.push(current);
+    return chunks.length ? chunks : [clean];
+  }
+
   function base64ToUint8Array(b64) {
     const clean = String(b64 || '').replace(/\s+/g, '');
     const binary = atob(clean);
@@ -767,61 +880,122 @@
     return bytes;
   }
 
-  function buildPlayableAudioBlob(audioBase64, mimeType) {
-    const bytes = base64ToUint8Array(audioBase64);
-    const lowerMime = String(mimeType || 'audio/wav').toLowerCase();
+  function extractPcmFromWavBytes(bytes) {
+    if (bytes.byteLength < 44) return null;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const readTag = (offset) =>
+      String.fromCharCode(
+        view.getUint8(offset),
+        view.getUint8(offset + 1),
+        view.getUint8(offset + 2),
+        view.getUint8(offset + 3)
+      );
+    if (readTag(0) !== 'RIFF' || readTag(8) !== 'WAVE') return null;
 
-    // Wrap raw 16-bit signed little-endian PCM (audio/L16 or audio/pcm) in a 44-byte RIFF WAV header
-    if (lowerMime.includes('l16') || lowerMime.includes('pcm')) {
-      const rateMatch = lowerMime.match(/rate=(\d+)/);
-      const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000;
-      const numChannels = 1;
-      const bitsPerSample = 16;
-      const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
-      const blockAlign = numChannels * (bitsPerSample / 8);
-      const dataSize = bytes.byteLength;
-      const buffer = new ArrayBuffer(44 + dataSize);
-      const view = new DataView(buffer);
-
-      const writeStr = (offset, str) => {
-        for (let i = 0; i < str.length; i++) {
-          view.setUint8(offset + i, str.charCodeAt(i));
-        }
-      };
-
-      writeStr(0, 'RIFF');
-      view.setUint32(4, 36 + dataSize, true);
-      writeStr(8, 'WAVE');
-      writeStr(12, 'fmt ');
-      view.setUint32(16, 16, true); // PCM subchunk size
-      view.setUint16(20, 1, true); // AudioFormat = PCM
-      view.setUint16(22, numChannels, true);
-      view.setUint32(24, sampleRate, true);
-      view.setUint32(28, byteRate, true);
-      view.setUint16(32, blockAlign, true);
-      view.setUint16(34, bitsPerSample, true);
-      writeStr(36, 'data');
-      view.setUint32(40, dataSize, true);
-      new Uint8Array(buffer, 44).set(bytes);
-      return new Blob([buffer], { type: 'audio/wav' });
+    let offset = 12;
+    while (offset + 8 <= bytes.byteLength) {
+      const id = readTag(offset);
+      const size = view.getUint32(offset + 4, true);
+      if (id === 'data') {
+        const end = Math.min(bytes.byteLength, offset + 8 + size);
+        return {
+          sampleRate: view.getUint32(24, true) || 24000,
+          numChannels: view.getUint16(22, true) || 1,
+          bitsPerSample: view.getUint16(34, true) || 16,
+          pcm: bytes.subarray(offset + 8, end)
+        };
+      }
+      offset += 8 + size + (size % 2);
     }
-
-    return new Blob([bytes], { type: mimeType || 'audio/wav' });
+    return null;
   }
 
-  function extractInlineAudioFromGemini(jsonRes) {
+  function wrapPcmBytesAsWavBlob(pcmBytes, sampleRate = 24000, numChannels = 1, bitsPerSample = 16) {
+    const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+    const blockAlign = numChannels * (bitsPerSample / 8);
+    const dataSize = pcmBytes.byteLength;
+    const buffer = new ArrayBuffer(44 + dataSize);
+    const view = new DataView(buffer);
+
+    const writeStr = (offset, str) => {
+      for (let i = 0; i < str.length; i++) {
+        view.setUint8(offset + i, str.charCodeAt(i));
+      }
+    };
+
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + dataSize, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, numChannels, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, byteRate, true);
+    view.setUint16(32, blockAlign, true);
+    view.setUint16(34, bitsPerSample, true);
+    writeStr(36, 'data');
+    view.setUint32(40, dataSize, true);
+    new Uint8Array(buffer, 44).set(pcmBytes);
+    return new Blob([buffer], { type: 'audio/wav' });
+  }
+
+  function concatUint8Arrays(arrays) {
+    const total = arrays.reduce((sum, a) => sum + a.byteLength, 0);
+    const out = new Uint8Array(total);
+    let offset = 0;
+    arrays.forEach((a) => {
+      out.set(a, offset);
+      offset += a.byteLength;
+    });
+    return out;
+  }
+
+  function buildPlayableAudioBlob(audioParts) {
+    if (!Array.isArray(audioParts) || audioParts.length === 0) {
+      throw new Error('無有效音訊資料');
+    }
+
+    const firstMime = String(audioParts[0].mimeType || 'audio/wav').toLowerCase();
+    const byteArrays = audioParts.map((p) => base64ToUint8Array(p.audioBase64));
+
+    if (firstMime.includes('l16') || firstMime.includes('pcm')) {
+      const rateMatch = firstMime.match(/rate=(\d+)/);
+      const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000;
+      const mergedPcm = byteArrays.length === 1 ? byteArrays[0] : concatUint8Arrays(byteArrays);
+      return wrapPcmBytesAsWavBlob(mergedPcm, sampleRate, 1, 16);
+    }
+
+    if (byteArrays.length > 1) {
+      const parsedWavs = byteArrays.map(extractPcmFromWavBytes);
+      if (parsedWavs.every(Boolean)) {
+        const mergedPcm = concatUint8Arrays(parsedWavs.map((w) => w.pcm));
+        return wrapPcmBytesAsWavBlob(
+          mergedPcm,
+          parsedWavs[0].sampleRate,
+          parsedWavs[0].numChannels,
+          parsedWavs[0].bitsPerSample
+        );
+      }
+    }
+
+    return new Blob([byteArrays[0]], { type: audioParts[0].mimeType || 'audio/wav' });
+  }
+
+  function extractInlineAudioPartsFromGemini(jsonRes) {
     const parts = jsonRes?.candidates?.[0]?.content?.parts;
-    if (!Array.isArray(parts)) return null;
+    if (!Array.isArray(parts)) return [];
+    const results = [];
     for (const part of parts) {
       const inline = part?.inlineData || part?.inline_data;
       if (inline && typeof inline.data === 'string' && inline.data.length > 0) {
-        return {
+        results.push({
           audioBase64: inline.data,
           mimeType: inline.mimeType || inline.mime_type || 'audio/wav'
-        };
+        });
       }
     }
-    return null;
+    return results;
   }
 
   function cacheTtsAudioUrl(key, url) {
@@ -843,7 +1017,7 @@
     return found ? found.prompt : TTS_STYLES[0].prompt;
   }
 
-  async function synthesizeGeminiTts(text, { voice, styleId, apiKeyOverride, signal }) {
+  async function synthesizeGeminiTtsChunk(text, { voice, styleId, apiKeyOverride, signal }) {
     const stylePrompt = getTtsStylePrompt(styleId);
     const cacheKey = `${voice}|${styleId}|${text}`;
     if (ttsAudioCache.has(cacheKey)) {
@@ -858,8 +1032,7 @@
       throw Object.assign(new Error('NO_GEMINI_KEY'), { code: 'NO_GEMINI_KEY' });
     }
 
-    let audioBase64 = '';
-    let mimeType = 'audio/wav';
+    let audioParts = [];
     let usedModel = TTS_FALLBACK_MODELS[0];
 
     if (useServerProxy) {
@@ -878,8 +1051,7 @@
       if (!res.ok || !jsonRes.audioBase64) {
         throw new Error(jsonRes?.message || jsonRes?.error || `HTTP ${res.status}`);
       }
-      audioBase64 = jsonRes.audioBase64;
-      mimeType = jsonRes.mimeType || 'audio/wav';
+      audioParts = [{ audioBase64: jsonRes.audioBase64, mimeType: jsonRes.mimeType || 'audio/wav' }];
       usedModel = jsonRes.usedModel || usedModel;
     } else {
       let lastErr = null;
@@ -944,10 +1116,9 @@
           });
           const jsonRes = await res.json().catch(() => ({}));
           if (res.ok) {
-            const extracted = extractInlineAudioFromGemini(jsonRes);
-            if (extracted) {
-              audioBase64 = extracted.audioBase64;
-              mimeType = extracted.mimeType;
+            const extracted = extractInlineAudioPartsFromGemini(jsonRes);
+            if (extracted.length > 0) {
+              audioParts = extracted;
               usedModel = candidateModel;
               break;
             }
@@ -968,35 +1139,96 @@
           break;
         }
 
-        if (audioBase64) break;
+        if (audioParts.length > 0) break;
       }
 
-      if (!audioBase64) {
+      if (audioParts.length === 0) {
         throw lastErr || new Error('Gemini 語音模型暫時忙碌');
       }
     }
 
-    const blob = buildPlayableAudioBlob(audioBase64, mimeType);
+    const blob = buildPlayableAudioBlob(audioParts);
     const objectUrl = URL.createObjectURL(blob);
     cacheTtsAudioUrl(cacheKey, objectUrl);
     return { objectUrl, usedModel, cached: false };
   }
 
-  function playBrowserSpeechFallback(text) {
+  function playSingleAudioUrl(objectUrl, sessionId, chunkIndex, totalChunks) {
+    return new Promise((resolve, reject) => {
+      if (sessionId !== voiceSessionCounter) {
+        resolve({ aborted: true });
+        return;
+      }
+      const audio = new Audio(objectUrl);
+      ttsAudioEl = audio;
+      setVoiceUI(true, Math.max(8, Math.round((chunkIndex / totalChunks) * 100)), false);
+
+      audio.ontimeupdate = () => {
+        if (sessionId !== voiceSessionCounter || ttsAudioEl !== audio) return;
+        if (audio.duration && Number.isFinite(audio.duration) && audio.duration > 0) {
+          const chunkRatio = Math.min(1, audio.currentTime / audio.duration);
+          const pct = Math.min(100, Math.round(((chunkIndex + chunkRatio) / totalChunks) * 100));
+          const bar = document.getElementById('voiceProgress');
+          if (bar) bar.style.width = pct + '%';
+        }
+      };
+
+      audio.onended = () => {
+        if (ttsAudioEl === audio) ttsAudioEl = null;
+        resolve({ aborted: sessionId !== voiceSessionCounter });
+      };
+
+      audio.onerror = () => {
+        if (ttsAudioEl === audio) ttsAudioEl = null;
+        reject(new Error('Audio element playback error'));
+      };
+
+      audio.play().catch((err) => {
+        if (ttsAudioEl === audio) ttsAudioEl = null;
+        reject(err);
+      });
+    });
+  }
+
+  function playBrowserSpeechFallback(text, sessionId, onEnded) {
+    if (sessionId !== voiceSessionCounter) return;
+    const chunks = splitIntoSpeechChunks(text, 55);
+    if (chunks.length === 0) {
+      setVoiceUI(false, 100, false);
+      if (typeof onEnded === 'function') onEnded();
+      return;
+    }
+
     setVoiceUI(true, 4, false);
     const estimatedMs = Math.max(2600, text.length * 145);
     const startTime = Date.now();
 
+    if (voiceProgressTimer) clearInterval(voiceProgressTimer);
     voiceProgressTimer = setInterval(() => {
+      if (sessionId !== voiceSessionCounter) {
+        clearInterval(voiceProgressTimer);
+        voiceProgressTimer = null;
+        return;
+      }
       const elapsed = Date.now() - startTime;
       const pct = Math.min(96, Math.round((elapsed / estimatedMs) * 100));
       const bar = document.getElementById('voiceProgress');
       if (bar) bar.style.width = pct + '%';
-      if (elapsed >= estimatedMs + 600 && !('speechSynthesis' in window)) {
-        stopVoicePlayback(false);
-        if (bar) bar.style.width = '100%';
-      }
     }, 90);
+
+    const finishFallback = (pct = 100) => {
+      if (voiceProgressTimer) {
+        clearInterval(voiceProgressTimer);
+        voiceProgressTimer = null;
+      }
+      if (voiceFallbackTimeout) {
+        clearTimeout(voiceFallbackTimeout);
+        voiceFallbackTimeout = null;
+      }
+      if (sessionId !== voiceSessionCounter) return;
+      setVoiceUI(false, pct, false);
+      if (typeof onEnded === 'function') onEnded();
+    };
 
     if (!isMuted && 'speechSynthesis' in window) {
       try {
@@ -1012,41 +1244,49 @@
         if (voices.length > 0 && !preferredJp) {
           showToast('系統尚未安裝日文語音包，僅顯示日文字幕');
         } else {
-          const utter = new SpeechSynthesisUtterance(text);
-          utter.lang = 'ja-JP';
-          utter.rate = 0.94;
-          utter.pitch = 1.12;
-          if (preferredJp) utter.voice = preferredJp;
+          // Speak sentence-by-sentence sequentially to avoid Chrome's 15-second utterance cutoff bug
+          const speakChunkAt = (idx) => {
+            if (sessionId !== voiceSessionCounter) return;
+            if (idx >= chunks.length) {
+              finishFallback(100);
+              return;
+            }
+            const utter = new SpeechSynthesisUtterance(chunks[idx]);
+            utter.lang = 'ja-JP';
+            utter.rate = 0.94;
+            utter.pitch = 1.12;
+            if (preferredJp) utter.voice = preferredJp;
 
-          utter.onend = () => {
-            if (voiceProgressTimer) clearInterval(voiceProgressTimer);
-            voiceProgressTimer = null;
-            setVoiceUI(false, 100, false);
+            utter.onend = () => {
+              if (sessionId !== voiceSessionCounter) return;
+              speakChunkAt(idx + 1);
+            };
+            utter.onerror = () => {
+              if (sessionId !== voiceSessionCounter) return;
+              finishFallback(0);
+            };
+            window.speechSynthesis.speak(utter);
           };
-          utter.onerror = () => {
-            if (voiceProgressTimer) clearInterval(voiceProgressTimer);
-            voiceProgressTimer = null;
-            setVoiceUI(false, 0, false);
-          };
-          window.speechSynthesis.speak(utter);
+          speakChunkAt(0);
           return;
         }
       } catch (_e) {}
     }
 
     voiceFallbackTimeout = setTimeout(() => {
-      if (isPlayingVoice) {
-        stopVoicePlayback(false);
-        const bar = document.getElementById('voiceProgress');
-        if (bar) bar.style.width = '100%';
-      }
+      finishFallback(100);
     }, estimatedMs);
   }
 
   async function playCurrentVoice(overrideText = null, overrideOpts = null) {
     stopVoicePlayback(true);
+    const sessionId = voiceSessionCounter;
+    const onEnded = typeof overrideOpts?.onEnded === 'function' ? overrideOpts.onEnded : null;
     const text = (typeof overrideText === 'string' ? overrideText : document.getElementById('jpLine').textContent).trim();
-    if (!text) return;
+    if (!text) {
+      if (onEnded) onEnded();
+      return;
+    }
 
     const engine = overrideOpts?.ttsEngine || aiConfig.ttsEngine || 'gemini';
     const voice = overrideOpts?.ttsVoice || aiConfig.ttsVoice || DEFAULT_AI_CONFIG.ttsVoice;
@@ -1056,54 +1296,49 @@
     const canUseGeminiTts = !isMuted && engine === 'gemini' && (Boolean(activeKey) || Boolean(currentUser && serverGeminiEnabled));
 
     if (!canUseGeminiTts) {
-      playBrowserSpeechFallback(text);
+      playBrowserSpeechFallback(text, sessionId, onEnded);
       return;
     }
 
+    const chunks = splitIntoSpeechChunks(text, 58);
     const controller = new AbortController();
     ttsAbortController = controller;
-    setVoiceUI(false, 8, true);
+    setVoiceUI(false, 6, true);
 
     try {
-      const { objectUrl } = await synthesizeGeminiTts(text, {
+      // Pipeline synthesis: fetch chunk i+1 in the background while chunk i is playing
+      let nextPromise = synthesizeGeminiTtsChunk(chunks[0], {
         voice,
         styleId,
         apiKeyOverride,
         signal: controller.signal
       });
 
-      if (controller.signal.aborted) return;
-      ttsAbortController = null;
+      for (let i = 0; i < chunks.length; i++) {
+        const { objectUrl } = await nextPromise;
+        if (controller.signal.aborted || sessionId !== voiceSessionCounter) return;
 
-      const audio = new Audio(objectUrl);
-      ttsAudioEl = audio;
-      setVoiceUI(true, 12, false);
-
-      audio.ontimeupdate = () => {
-        if (ttsAudioEl !== audio) return;
-        if (audio.duration && Number.isFinite(audio.duration) && audio.duration > 0) {
-          const pct = Math.min(100, Math.round((audio.currentTime / audio.duration) * 100));
-          const bar = document.getElementById('voiceProgress');
-          if (bar) bar.style.width = pct + '%';
+        if (i + 1 < chunks.length) {
+          nextPromise = synthesizeGeminiTtsChunk(chunks[i + 1], {
+            voice,
+            styleId,
+            apiKeyOverride,
+            signal: controller.signal
+          });
+          // Prevent unhandled rejection if playback aborts before next chunk is awaited
+          nextPromise.catch(() => {});
         }
-      };
 
-      audio.onended = () => {
-        if (ttsAudioEl !== audio) return;
-        ttsAudioEl = null;
-        setVoiceUI(false, 100, false);
-      };
+        const playRes = await playSingleAudioUrl(objectUrl, sessionId, i, chunks.length);
+        if (playRes.aborted || controller.signal.aborted || sessionId !== voiceSessionCounter) return;
+      }
 
-      audio.onerror = () => {
-        if (ttsAudioEl !== audio) return;
-        ttsAudioEl = null;
-        setVoiceUI(false, 0, false);
-        playBrowserSpeechFallback(text);
-      };
-
-      await audio.play();
+      if (sessionId !== voiceSessionCounter) return;
+      ttsAbortController = null;
+      setVoiceUI(false, 100, false);
+      if (onEnded) onEnded();
     } catch (err) {
-      if (err?.name === 'AbortError' || controller.signal.aborted) return;
+      if (err?.name === 'AbortError' || controller.signal.aborted || sessionId !== voiceSessionCounter) return;
       ttsAbortController = null;
       console.warn('Gemini TTS fallback to browser speech:', err?.message || err);
       if (overrideOpts?.isPreview) {
@@ -1111,7 +1346,7 @@
       } else {
         showToast('AI 語音暫忙，已自動切換瀏覽器語音');
       }
-      playBrowserSpeechFallback(text);
+      playBrowserSpeechFallback(text, sessionId, onEnded);
     }
   }
 
@@ -1208,7 +1443,7 @@
     hasUserSwitchedDialogue = true;
     isShowingWeatherGreeting = false;
     isShocked = false;
-    if (shockTimer) clearTimeout(shockTimer);
+    cancelShockRecovery();
 
     activePanel = panelKey;
     document.getElementById('drawerTitle').textContent = meta.title;
@@ -1973,17 +2208,18 @@ ${calendarSummary}
         void stage.offsetWidth;
         stage.classList.add('shock-shake');
         updateSceneVisuals(false);
-        if (shockTimer) clearTimeout(shockTimer);
-        shockTimer = setTimeout(() => {
-          isShocked = false;
-          updateSceneVisuals(false);
-        }, 5200);
+        scheduleShockRecovery({
+          refreshDialogueAfter: false,
+          waitForVoice: Boolean(aiConfig.autoSpeak)
+        });
       } else if (mood === 'study' && !activePanel) {
         sceneMode = 'study';
         isShocked = false;
+        cancelShockRecovery();
         updateSceneVisuals(false);
       } else {
         isShocked = false;
+        cancelShockRecovery();
         updateSceneVisuals(false);
       }
 
@@ -1993,7 +2229,7 @@ ${calendarSummary}
       if (counterEl) counterEl.textContent = 'AI';
 
       if (aiConfig.autoSpeak) {
-        playCurrentVoice();
+        playCurrentVoice(null, mood === 'shock' ? { onEnded: notifyShockVoiceEnded } : null);
       }
     } catch (err) {
       const msg = String(err && err.message ? err.message : err);
@@ -2168,7 +2404,7 @@ ${calendarSummary}
         isShowingWeatherGreeting = false;
         sceneMode = btn.getAttribute('data-scene-mode');
         isShocked = false;
-        if (shockTimer) clearTimeout(shockTimer);
+        cancelShockRecovery();
         if (activePanel && sceneMode !== 'study') closeDrawer();
         updateSceneVisuals(true);
       });

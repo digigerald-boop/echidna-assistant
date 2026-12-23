@@ -225,11 +225,11 @@ function serveStaticFile(res, baseDir, relPath, cacheControl, extraHeaders = {})
 
 function cacheControlForPublicPath(pathname) {
   if (pathname.startsWith('/images/')) return 'public, max-age=604800';
-  if (pathname.startsWith('/data/')) return 'public, max-age=300';
+  if (pathname.startsWith('/data/')) return 'no-cache';
   if (pathname.startsWith('/css/') || pathname.startsWith('/js/') || pathname.startsWith('/assets/')) {
-    return 'public, max-age=3600';
+    return 'no-cache';
   }
-  return 'public, max-age=3600';
+  return 'no-cache';
 }
 
 async function handleApiChat(req, res) {

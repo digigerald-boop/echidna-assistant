@@ -643,13 +643,21 @@
   let isPlayingVoice = false;
   let voiceProgressTimer = null;
 
+  function refreshIcons(root) {
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+      try {
+        window.lucide.createIcons(root ? { root } : undefined);
+      } catch (_e) {}
+    }
+  }
+
   function setVoiceUI(playing, progressPct = null) {
     isPlayingVoice = playing;
     const btn = document.getElementById('voicePlayBtn');
     btn.innerHTML = playing
       ? '<i data-lucide="pause" class="w-3.5 h-3.5 fill-current"></i>'
       : '<i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>';
-    lucide.createIcons({ root: btn });
+    refreshIcons(btn);
     if (progressPct !== null) {
       document.getElementById('voiceProgress').style.width = progressPct + '%';
     }
@@ -853,7 +861,7 @@
     document.getElementById('drawerSheet').setAttribute('aria-hidden', 'false');
 
     updateSceneVisuals(true);
-    lucide.createIcons({ root: document.getElementById('drawerSheet') });
+    refreshIcons(document.getElementById('drawerSheet'));
   }
 
   function closeDrawer() {
@@ -1161,7 +1169,7 @@
       }
     }
 
-    lucide.createIcons({ root: body });
+    refreshIcons(body);
   }
 
   // =========================================================
@@ -1683,7 +1691,7 @@ ${calendarSummary}
   }
 
   document.addEventListener('DOMContentLoaded', async () => {
-    lucide.createIcons();
+    refreshIcons();
     tickClock();
     setInterval(tickClock, 1000);
     updateAiKeyBadge();
@@ -1896,7 +1904,7 @@ ${calendarSummary}
       btn.innerHTML = isMuted
         ? '<i data-lucide="volume-x" class="w-4 h-4 text-rose-500"></i>'
         : '<i data-lucide="volume-2" class="w-4 h-4"></i>';
-      lucide.createIcons({ root: btn });
+      refreshIcons(btn);
       if (isMuted) stopVoicePlayback(false);
       showToast(isMuted ? '已靜音' : '已取消靜音');
     });

@@ -1,4 +1,4 @@
-const STATIC_CACHE = 'echidna-static-v2';
+const STATIC_CACHE = 'echidna-static-v3';
 const IMAGE_CACHE = 'echidna-images-v1';
 
 // Core shell only — scene/outfit images are intentionally NOT precached
@@ -6,11 +6,11 @@ const IMAGE_CACHE = 'echidna-images-v1';
 const STATIC_SHELL = [
   '/',
   '/manifest.json',
-  '/css/style.css',
-  '/js/wardrobe.js',
-  '/js/calendar.js',
-  '/js/app.js',
-  '/assets/firebase-client.js',
+  '/css/style.css?v=20261223b',
+  '/js/wardrobe.js?v=20261223b',
+  '/js/calendar.js?v=20261223b',
+  '/js/app.js?v=20261223b',
+  '/assets/firebase-client.js?v=20261223b',
   '/data/greetings.json',
   '/data/outfits.json',
   '/images/icons/app_icon_192.png'
@@ -60,9 +60,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first with static cache fallback for HTML, CSS, JS, and JSON data
+  // Network-first (bypassing stale HTTP cache) with offline fallback for HTML, CSS, JS, and JSON data
   event.respondWith(
-    fetch(request)
+    fetch(request, { cache: 'no-cache' })
       .then((response) => {
         if (response && response.ok) {
           const copy = response.clone();

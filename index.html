@@ -1955,7 +1955,7 @@
         const isPreset = presets.some((p) => p.id === aiConfig.model);
         body.innerHTML = `
           <div class="rounded-xl bg-emerald-50/90 border border-emerald-200/80 p-3 text-[11.5px] text-emerald-900 leading-relaxed">
-            <strong>隱私保護：</strong>API Key 只儲存在這支裝置的瀏覽器本機（localStorage），上傳到公開的 GitHub Pages 也不會外洩金鑰。
+            <strong>隱私與自動備援：</strong>API Key 只存在本機瀏覽器（不寫入程式碼）；若遇模型 503 塞車或 429 限流，會自動依序切換免費備援模型重試。
           </div>
 
           <form id="aiConfigForm" class="space-y-3">
@@ -2135,39 +2135,75 @@
         { role: 'user', parts: [{ text: userText }] }
       ];
 
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(aiConfig.model)}:generateContent`;
+      const FALLBACK_MODELS = [
+        'gemini-3.5-flash-lite',
+        'gemini-3.8-flash',
+        'gemini-helium',
+        'gemini-4-hydrogen'
+      ];
+      const modelQueue = [
+        aiConfig.model,
+        ...FALLBACK_MODELS.filter((m) => m !== aiConfig.model)
+      ];
+      const requestBody = JSON.stringify({
+        system_instruction: { parts: [{ text: buildEchidnaSystemPrompt() }] },
+        contents,
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              jp: { type: 'STRING' },
+              zh: { type: 'STRING' },
+              mood: { type: 'STRING', enum: ['auto', 'study', 'shock'] }
+            },
+            required: ['jp', 'zh', 'mood']
+          },
+          temperature: 0.8,
+          maxOutputTokens: 2048
+        }
+      });
 
       try {
-        const res = await fetch(endpoint, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': aiConfig.apiKey
-          },
-          body: JSON.stringify({
-            system_instruction: { parts: [{ text: buildEchidnaSystemPrompt() }] },
-            contents,
-            generationConfig: {
-              responseMimeType: 'application/json',
-              responseSchema: {
-                type: 'OBJECT',
-                properties: {
-                  jp: { type: 'STRING' },
-                  zh: { type: 'STRING' },
-                  mood: { type: 'STRING', enum: ['auto', 'study', 'shock'] }
-                },
-                required: ['jp', 'zh', 'mood']
-              },
-              temperature: 0.8,
-              maxOutputTokens: 2048
-            }
-          })
-        });
+        let data = null;
+        let usedModel = aiConfig.model;
+        let lastErr = null;
 
-        const data = await res.json();
-        if (!res.ok) {
-          const errMsg = (data && data.error && data.error.message) || `HTTP ${res.status}`;
-          throw new Error(errMsg);
+        for (let i = 0; i < modelQueue.length; i++) {
+          const candidateModel = modelQueue[i];
+          if (i > 0) {
+            document.getElementById('zhLine').textContent = `原模型暫時忙碌，自動切換至 ${candidateModel} 重試中……`;
+          }
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent`;
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': aiConfig.apiKey
+            },
+            body: requestBody
+          });
+          const jsonRes = await res.json().catch(() => ({}));
+          if (res.ok) {
+            data = jsonRes;
+            usedModel = candidateModel;
+            break;
+          }
+          const errMsg = (jsonRes && jsonRes.error && jsonRes.error.message) || `HTTP ${res.status}`;
+          lastErr = new Error(errMsg);
+          const isRetryable =
+            [429, 500, 502, 503, 504].includes(res.status) ||
+            /high demand|overloaded|unavailable|quota|rate|resource_exhausted|not found/i.test(errMsg);
+          if (!isRetryable) {
+            throw lastErr;
+          }
+        }
+
+        if (!data) {
+          throw lastErr || new Error('所有備援模型目前皆忙碌，請稍後再試');
+        }
+        if (usedModel !== aiConfig.model) {
+          showToast(`已自動切換備援模型：${usedModel}`);
         }
 
         const parts = data?.candidates?.[0]?.content?.parts || [];

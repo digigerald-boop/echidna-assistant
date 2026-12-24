@@ -418,6 +418,7 @@
       || outfitId === 'beach_bikini_white'
       || outfitId === 'sunset_yacht'
       || outfitId === 'sporty_home'
+      || outfitId === 'onsen_yukata'
     );
   }
 

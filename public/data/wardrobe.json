@@ -74,11 +74,12 @@
     {
       "id": "onsen_yukata",
       "name": "溫泉微敞浴衣",
-      "subtitle": "木質湯屋度假",
+      "subtitle": "Live2D 動態換裝",
       "image": "/images/wardrobe/onsen_yukata.webp?v=20261224h",
       "filter": "sepia(0.09) brightness(0.99) contrast(1.03)",
       "themeColor": "#453127",
       "statusLabel": "湯屋休憩",
+      "live2dSkin": true,
       "quote": {
         "jp": "ふぅ……湯上がりの風は心地いいね。少し襟元が緩い？気にしすぎだよ、ほら、一緒に温かい抹茶でも飲もうか。",
         "zh": "呼……泡完溫泉後的晚風真舒服呢。領口有點微鬆？你想太多啦，來，一起喝杯熱抹茶吧。"

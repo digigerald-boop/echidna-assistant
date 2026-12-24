@@ -26,7 +26,7 @@ import {
   scaleTimeline
 } from '/live2d/engine/banana-live2d-bundle.js?v=20261224f';
 
-const ASSET_VERSION = '20261224o';
+const ASSET_VERSION = '20261224p';
 const RIG_URL = `/live2d/echidna/rig.json?v=${ASSET_VERSION}`;
 const LIVE2D_SKIN_IDS = new Set([
   'default',
@@ -34,7 +34,8 @@ const LIVE2D_SKIN_IDS = new Set([
   'sakura_school',
   'beach_bikini_black',
   'beach_bikini_white',
-  'sunset_yacht'
+  'sunset_yacht',
+  'sporty_home'
 ]);
 const MAX_DPR = 2;
 

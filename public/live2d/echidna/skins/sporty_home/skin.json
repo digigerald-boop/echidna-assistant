@@ -1,0 +1,117 @@
+{
+  "id": "sporty_home",
+  "name": "日系居家運動",
+  "physicsOverrides": {
+    "clothIntensity": 1.28
+  },
+  "parts": {
+    "arm_R": {
+      "src": "/live2d/echidna/skins/sporty_home/arm_R.png",
+      "bounds": {
+        "x": 324,
+        "y": 469,
+        "w": 193,
+        "h": 455
+      }
+    },
+    "arm_L": {
+      "src": "/live2d/echidna/skins/sporty_home/arm_L.png",
+      "bounds": {
+        "x": 636,
+        "y": 469,
+        "w": 193,
+        "h": 455
+      }
+    },
+    "body_inner": {
+      "src": "/live2d/echidna/skins/sporty_home/body_inner.png",
+      "bounds": {
+        "x": 401.48,
+        "y": 400,
+        "w": 349.04,
+        "h": 1100
+      }
+    },
+    "neck_shadow": {
+      "src": "/live2d/echidna/skins/sporty_home/neck_shadow.png"
+    },
+    "skirt_pleated": {
+      "src": "/live2d/echidna/skins/sporty_home/jacket_front.png",
+      "bounds": {
+        "x": 346,
+        "y": 549,
+        "w": 462,
+        "h": 419
+      },
+      "pivot": [
+        576.34,
+        620.0
+      ]
+    }
+  },
+  "extraParts": [
+    {
+      "id": "body_jacket_back",
+      "name": "Sporty Hoodie Back Panel",
+      "group": "body",
+      "zIndex": 0.4,
+      "pivot": [
+        576.34,
+        733.35
+      ],
+      "meshCols": 10,
+      "meshRows": 12,
+      "src": "/live2d/echidna/skins/sporty_home/jacket_back.png",
+      "bounds": {
+        "x": 424,
+        "y": 618,
+        "w": 305,
+        "h": 292
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "sleeve_R",
+      "name": "Slipped Hoodie Right Sleeve",
+      "group": "body",
+      "zIndex": 4.6,
+      "pivot": [
+        495.51,
+        494.28
+      ],
+      "meshCols": 10,
+      "meshRows": 12,
+      "src": "/live2d/echidna/skins/sporty_home/sleeve_R.png",
+      "bounds": {
+        "x": 347,
+        "y": 580,
+        "w": 103,
+        "h": 302
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "sleeve_L",
+      "name": "Slipped Hoodie Left Sleeve",
+      "group": "body",
+      "zIndex": 4.7,
+      "pivot": [
+        657.17,
+        494.97
+      ],
+      "meshCols": 10,
+      "meshRows": 12,
+      "src": "/live2d/echidna/skins/sporty_home/sleeve_L.png",
+      "bounds": {
+        "x": 703,
+        "y": 575,
+        "w": 104,
+        "h": 307
+      },
+      "visible": true,
+      "opacity": 1
+    }
+  ]
+}

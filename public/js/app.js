@@ -417,6 +417,7 @@
       || outfitId === 'beach_bikini_black'
       || outfitId === 'beach_bikini_white'
       || outfitId === 'sunset_yacht'
+      || outfitId === 'sporty_home'
     );
   }
 

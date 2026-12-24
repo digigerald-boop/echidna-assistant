@@ -13,15 +13,15 @@
   <link rel="apple-touch-icon" sizes="192x192" href="/images/icons/app_icon_192.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="/images/icons/app_icon_192.png" />
   <link rel="manifest" href="/manifest.json" />
-  <link rel="stylesheet" href="/css/style.css?v=20261224c" />
+  <link rel="stylesheet" href="/css/style.css?v=20261224d" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script type="module" src="/assets/firebase-client.js?v=20261224c"></script>
-  <script type="module" src="/js/live2d-controller.js?v=20261224c"></script>
-  <script defer src="/js/wardrobe.js?v=20261224c"></script>
-  <script defer src="/js/calendar.js?v=20261224c"></script>
-  <script defer src="/js/app.js?v=20261224c"></script>
+  <script type="module" src="/assets/firebase-client.js?v=20261224d"></script>
+  <script type="module" src="/js/live2d-controller.js?v=20261224d"></script>
+  <script defer src="/js/wardrobe.js?v=20261224d"></script>
+  <script defer src="/js/calendar.js?v=20261224d"></script>
+  <script defer src="/js/app.js?v=20261224d"></script>
 </head>
 <body>
   <div id="ambientBg" class="ambient-bg"></div>
@@ -170,11 +170,21 @@
         </button>
       </nav>
 
-      <!-- RIGHT FLOATING BUTTON (Kanban) -->
-      <nav aria-label="右側功能列" class="absolute right-3 top-[40%] z-20 flex flex-col gap-3">
+      <!-- RIGHT FLOATING BUTTONS (Kanban + Dressing Room) -->
+      <nav aria-label="右側功能列" class="absolute right-3 top-[33%] z-20 flex flex-col gap-3">
         <button type="button" data-panel="kanban" class="side-btn glass-btn w-[58px] h-[58px] rounded-full flex flex-col items-center justify-center gap-0.5 text-[#1e354d]">
           <i data-lucide="kanban-square" class="w-5 h-5"></i>
           <span class="text-[10px] font-semibold leading-none">看板</span>
+        </button>
+        <button
+          id="wardrobeOpenBtn"
+          type="button"
+          title="開啟更衣室切換 9 款服裝造型"
+          class="glass-btn relative w-[58px] h-[58px] rounded-full flex flex-col items-center justify-center gap-0.5 text-[#1e354d]"
+        >
+          <span id="wardrobeActiveDot" class="hidden absolute top-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border border-white shadow-sm"></span>
+          <span class="text-[18px] leading-none" aria-hidden="true">👗</span>
+          <span class="text-[10px] font-semibold leading-none">更衣室</span>
         </button>
       </nav>
 
@@ -330,6 +340,46 @@
 
         <div id="drawerBody" class="p-4 overflow-y-auto thin-scroll flex-1 space-y-3 text-sm"></div>
       </aside>
+
+      <!-- 3x3 DRESSING ROOM (WARDROBE) GLASSMORPHISM MODAL -->
+      <div id="wardrobeModal" class="wardrobe-modal" role="dialog" aria-modal="true" aria-labelledby="wardrobeModalTitle" aria-hidden="true">
+        <div id="wardrobeModalBackdrop" class="wardrobe-modal-backdrop"></div>
+        <div class="wardrobe-modal-card">
+          <div class="wardrobe-modal-header">
+            <div class="wardrobe-header-info">
+              <span class="wardrobe-header-icon" aria-hidden="true">👗</span>
+              <div style="min-width:0;">
+                <h2 id="wardrobeModalTitle" class="wardrobe-modal-title">艾姬多娜的更衣室</h2>
+                <p id="wardrobeModalSub" class="wardrobe-modal-sub">選擇 9 款限定造型與專屬場景氛圍</p>
+              </div>
+            </div>
+            <button
+              id="wardrobeCloseBtn"
+              type="button"
+              aria-label="關閉更衣室"
+              class="wardrobe-close-btn"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+
+          <div id="wardrobeGrid" class="wardrobe-grid thin-scroll" role="listbox" aria-label="服裝造型九宮格"></div>
+
+          <div class="wardrobe-modal-footer">
+            <button
+              id="wardrobeRestoreAutoBtn"
+              type="button"
+              class="wardrobe-restore-btn"
+            >
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+              <span>恢復首頁自動模式</span>
+            </button>
+          </div>
+        </div>
+      </div>
     </main>
   </div>
 </body>

@@ -473,7 +473,7 @@
           }
         });
         saveDailyDeck();
-        if (!(isFirstOpenToday && !hasUserSwitchedDialogue)) {
+        if (!(isFirstOpenToday && !hasUserSwitchedDialogue) && !activeWardrobeId) {
           renderCurrentDialogue(false);
         }
       }
@@ -489,6 +489,189 @@
     return 'night';
   }
 
+  // Dressing Room (3x3 Wardrobe Modal) state
+  let activeWardrobeId = null;
+  let wardrobeModalOpen = false;
+  let wardrobeGridRendered = false;
+
+  function updateWardrobeIndicatorUI() {
+    const dot = document.getElementById('wardrobeActiveDot');
+    if (dot) dot.classList.toggle('hidden', !activeWardrobeId);
+
+    const openBtn = document.getElementById('wardrobeOpenBtn');
+    if (openBtn) {
+      openBtn.classList.toggle('is-active', Boolean(activeWardrobeId));
+    }
+
+    const grid = document.getElementById('wardrobeGrid');
+    if (grid) {
+      grid.querySelectorAll('.wardrobe-item').forEach((card) => {
+        const cid = card.getAttribute('data-wardrobe-id');
+        const selected = Boolean(activeWardrobeId && cid === activeWardrobeId);
+        card.classList.toggle('is-selected', selected);
+        card.setAttribute('aria-selected', selected ? 'true' : 'false');
+        const badge = card.querySelector('.wardrobe-item-badge');
+        if (badge) badge.classList.toggle('hidden', !selected);
+      });
+    }
+
+    const restoreBtn = document.getElementById('wardrobeRestoreAutoBtn');
+    if (restoreBtn) {
+      const isAuto = !activeWardrobeId;
+      restoreBtn.classList.toggle('is-auto-active', isAuto);
+      const span = restoreBtn.querySelector('span');
+      if (span) {
+        span.textContent = isAuto ? '目前已是首頁自動時段模式' : '恢復首頁自動模式';
+      }
+    }
+  }
+
+  function renderWardrobeGrid(items) {
+    const grid = document.getElementById('wardrobeGrid');
+    if (!grid || !Array.isArray(items) || items.length === 0) return;
+
+    grid.innerHTML = items
+      .map((item) => {
+        const selected = Boolean(activeWardrobeId && item.id === activeWardrobeId);
+        const weekendTag = item.weekendBadge
+          ? '<span class="wardrobe-item-tag">週末彩蛋</span>'
+          : '';
+        return `
+          <button
+            type="button"
+            class="wardrobe-item ${selected ? 'is-selected' : ''}"
+            data-wardrobe-id="${escapeHtml(item.id)}"
+            role="option"
+            aria-selected="${selected ? 'true' : 'false'}"
+            title="${escapeHtml(item.name)} — ${escapeHtml(item.subtitle || '')}"
+          >
+            <img
+              src="${escapeHtml(item.image)}"
+              alt="${escapeHtml(item.name)}"
+              loading="lazy"
+              decoding="async"
+              class="wardrobe-item-img"
+            />
+            ${weekendTag}
+            <span class="wardrobe-item-badge ${selected ? '' : 'hidden'}">使用中</span>
+            <div class="wardrobe-item-caption">
+              <div class="wardrobe-item-name">${escapeHtml(item.name)}</div>
+              <div class="wardrobe-item-sub">${escapeHtml(item.subtitle || '')}</div>
+            </div>
+          </button>
+        `;
+      })
+      .join('');
+
+    wardrobeGridRendered = true;
+    updateWardrobeIndicatorUI();
+  }
+
+  async function openWardrobeModal() {
+    if (activePanel) closeDrawer();
+    setLive2DActionDockOpen(false);
+    const modal = document.getElementById('wardrobeModal');
+    if (!modal) return;
+
+    modal.classList.add('open');
+    modal.setAttribute('aria-hidden', 'false');
+    wardrobeModalOpen = true;
+    refreshIcons(modal);
+
+    if (window.EchidnaWardrobe) {
+      const items = await window.EchidnaWardrobe.loadWardrobeCatalog();
+      if (!wardrobeGridRendered || !document.getElementById('wardrobeGrid')?.children.length) {
+        renderWardrobeGrid(items);
+      } else {
+        updateWardrobeIndicatorUI();
+      }
+    }
+  }
+
+  function closeWardrobeModal() {
+    const modal = document.getElementById('wardrobeModal');
+    if (!modal) return;
+    modal.classList.remove('open');
+    modal.setAttribute('aria-hidden', 'true');
+    wardrobeModalOpen = false;
+  }
+
+  async function applyWardrobeOutfit(
+    itemId,
+    { persist = true, speak = true, syncCloud = true, updateQuote = true, silent = false } = {}
+  ) {
+    if (!window.EchidnaWardrobe || !itemId) return null;
+    const item = await window.EchidnaWardrobe.activateWardrobeItem(itemId, { persist });
+    if (!item) return null;
+
+    activeWardrobeId = item.id;
+    isShocked = false;
+    cancelShockRecovery();
+
+    // Pause Live2D foreground while showcasing the selected Wardrobe outfit illustration
+    if (live2dActive) {
+      disableLive2DMode({ silent: true });
+    }
+
+    const statusTag = document.getElementById('statusTag');
+    if (statusTag) {
+      statusTag.textContent = item.statusLabel || item.name || '更衣室';
+      statusTag.className = 'text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-400/25 text-emerald-100 font-semibold';
+    }
+
+    document.querySelectorAll('.scene-pill').forEach((btn) => {
+      btn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm');
+      btn.classList.add('text-white/85', 'hover:bg-white/15');
+    });
+
+    if (updateQuote && item.quote) {
+      hasUserSwitchedDialogue = true;
+      isShowingWeatherGreeting = false;
+      const jpEl = document.getElementById('jpLine');
+      const zhEl = document.getElementById('zhLine');
+      const counterEl = document.getElementById('lineCounter');
+      if (jpEl) jpEl.textContent = item.quote.jp || '';
+      if (zhEl) zhEl.textContent = item.quote.zh || '';
+      if (counterEl) counterEl.textContent = '更衣室';
+      if (speak && aiConfig.autoSpeak && !isMuted) {
+        playCurrentVoice(item.quote.jp);
+      } else {
+        stopVoicePlayback(true);
+      }
+    }
+
+    updateWardrobeIndicatorUI();
+    if (syncCloud) {
+      syncStateToCloud(true);
+    }
+    if (!silent) {
+      showToast(`已換裝：${item.name}`);
+    }
+    return item;
+  }
+
+  function restoreAutoHomeMode({ persist = true, syncCloud = true, refreshDialogue = true, silent = false } = {}) {
+    activeWardrobeId = null;
+    if (window.EchidnaWardrobe) {
+      window.EchidnaWardrobe.clearWardrobeSelection({ persist });
+    }
+    sceneMode = 'auto';
+    isShocked = false;
+    cancelShockRecovery();
+    updateSceneVisuals(refreshDialogue);
+    updateWardrobeIndicatorUI();
+
+    if (live2dPreferred && window.EchidnaLive2D && window.EchidnaLive2D.isSupported()) {
+      enableLive2DMode({ silent: true });
+    }
+    if (syncCloud) {
+      syncStateToCloud(true);
+    }
+    if (!silent) {
+      showToast('已恢復首頁自動時段模式');
+    }
+  }
+
   function getEffectiveScene() {
     if (isShocked) return 'shock';
     if (activePanel) return 'study';
@@ -497,6 +680,24 @@
   }
 
   function updateSceneVisuals(forceDialogueRefresh = false) {
+    // Keep selected Wardrobe outfit displayed unless shock easter egg or work drawer is open
+    if (activeWardrobeId && !isShocked && !activePanel && window.EchidnaWardrobe) {
+      const currentItem = window.EchidnaWardrobe.getActiveWardrobeItem();
+      if (currentItem) {
+        window.EchidnaWardrobe.activateWardrobeItem(activeWardrobeId, { persist: false });
+        const statusTag = document.getElementById('statusTag');
+        if (statusTag) {
+          statusTag.textContent = currentItem.statusLabel || currentItem.name || '更衣室';
+          statusTag.className = 'text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-400/25 text-emerald-100 font-semibold';
+        }
+        updateWardrobeIndicatorUI();
+        if (forceDialogueRefresh) {
+          renderCurrentDialogue(false);
+        }
+        return;
+      }
+    }
+
     const target = getEffectiveScene();
     const activeOutfit = window.EchidnaWardrobe
       ? window.EchidnaWardrobe.activateScene(target)
@@ -2116,7 +2317,8 @@
         model: aiConfig.model,
         autoSpeak: aiConfig.autoSpeak,
         shareContext: aiConfig.shareContext
-      }
+      },
+      activeWardrobeId: activeWardrobeId || null
     };
   }
 
@@ -2153,6 +2355,29 @@
       }
       if (typeof cloudData.aiPreferences.shareContext === 'boolean') {
         aiConfig.shareContext = cloudData.aiPreferences.shareContext;
+      }
+    }
+
+    if ('activeWardrobeId' in cloudData) {
+      const incomingId =
+        typeof cloudData.activeWardrobeId === 'string' && cloudData.activeWardrobeId.trim()
+          ? cloudData.activeWardrobeId.trim()
+          : null;
+      if (incomingId && incomingId !== activeWardrobeId) {
+        applyWardrobeOutfit(incomingId, {
+          persist: true,
+          speak: false,
+          syncCloud: false,
+          updateQuote: false,
+          silent: true
+        });
+      } else if (!incomingId && activeWardrobeId) {
+        restoreAutoHomeMode({
+          persist: true,
+          syncCloud: false,
+          refreshDialogue: false,
+          silent: true
+        });
       }
     }
 
@@ -2650,15 +2875,36 @@ ${calendarSummary}
       });
     }
 
-    // Initialize lazy-loading wardrobe first, then render only the active timeSlot scene
+    // Initialize lazy-loading wardrobe first, then render only the active timeSlot scene or saved wardrobe look
     if (window.EchidnaWardrobe) {
       await window.EchidnaWardrobe.init({
         stageEl: document.getElementById('spriteStage'),
         ambientBgEl: document.getElementById('ambientBg')
       });
+      activeWardrobeId = window.EchidnaWardrobe.getActiveWardrobeId();
     }
 
-    if (isFirstOpenToday) {
+    if (activeWardrobeId) {
+      await applyWardrobeOutfit(activeWardrobeId, {
+        persist: false,
+        speak: false,
+        syncCloud: false,
+        updateQuote: !isFirstOpenToday,
+        silent: true
+      });
+      if (isFirstOpenToday) {
+        const cachedToday = loadCachedWeatherGreeting(todayKey);
+        if (cachedToday) {
+          displayWeatherOutfitGreeting(cachedToday);
+          markWeatherGreetingSeen(todayKey);
+        } else {
+          document.getElementById('jpLine').textContent = 'ふむ、今日の台北の天気を確認して、君に合う服装を見てあげよう。';
+          document.getElementById('zhLine').textContent = '嗯，讓我先確認一下今天台北的即時天氣，幫你看看適合怎麼穿吧。';
+          const counterEl = document.getElementById('lineCounter');
+          if (counterEl) counterEl.textContent = '穿搭';
+        }
+      }
+    } else if (isFirstOpenToday) {
       updateSceneVisuals(false);
       const cachedToday = loadCachedWeatherGreeting(todayKey);
       if (cachedToday) {
@@ -2674,6 +2920,8 @@ ${calendarSummary}
     } else {
       updateSceneVisuals(true);
     }
+
+    updateWardrobeIndicatorUI();
 
     // Fetch full 150 greetings & live Taipei weather in parallel
     loadGreetingsData();
@@ -2691,7 +2939,7 @@ ${calendarSummary}
         updateLive2DToggleUI();
         return;
       }
-      if (live2dPreferred) {
+      if (live2dPreferred && !activeWardrobeId) {
         enableLive2DMode({ silent: true });
       } else {
         updateLive2DToggleUI();
@@ -2714,6 +2962,13 @@ ${calendarSummary}
             updateLive2DToggleUI();
             showToast('此裝置不支援 WebGL2，已維持靜態情境立繪');
             return;
+          }
+          if (activeWardrobeId) {
+            activeWardrobeId = null;
+            window.EchidnaWardrobe?.clearWardrobeSelection({ persist: true });
+            updateSceneVisuals(false);
+            updateWardrobeIndicatorUI();
+            syncStateToCloud(true);
           }
           live2dPreferred = true;
           saveLive2DPreference(true);
@@ -2770,11 +3025,61 @@ ${calendarSummary}
       }
     });
 
+    // Dressing Room (3x3 Wardrobe Modal) controls
+    const wardrobeOpenBtn = document.getElementById('wardrobeOpenBtn');
+    const wardrobeCloseBtn = document.getElementById('wardrobeCloseBtn');
+    const wardrobeModalBackdrop = document.getElementById('wardrobeModalBackdrop');
+    const wardrobeGrid = document.getElementById('wardrobeGrid');
+    const wardrobeRestoreAutoBtn = document.getElementById('wardrobeRestoreAutoBtn');
+
+    if (wardrobeOpenBtn) {
+      wardrobeOpenBtn.addEventListener('click', openWardrobeModal);
+    }
+    if (wardrobeCloseBtn) {
+      wardrobeCloseBtn.addEventListener('click', closeWardrobeModal);
+    }
+    if (wardrobeModalBackdrop) {
+      wardrobeModalBackdrop.addEventListener('click', closeWardrobeModal);
+    }
+    if (wardrobeGrid) {
+      wardrobeGrid.addEventListener('click', async (e) => {
+        const card = e.target.closest('.wardrobe-item[data-wardrobe-id]');
+        if (!card) return;
+        const itemId = card.getAttribute('data-wardrobe-id');
+        if (!itemId) return;
+        await applyWardrobeOutfit(itemId, {
+          persist: true,
+          speak: true,
+          syncCloud: true,
+          updateQuote: true
+        });
+        closeWardrobeModal();
+      });
+    }
+    if (wardrobeRestoreAutoBtn) {
+      wardrobeRestoreAutoBtn.addEventListener('click', () => {
+        restoreAutoHomeMode({ persist: true, syncCloud: true, refreshDialogue: true });
+        closeWardrobeModal();
+      });
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && wardrobeModalOpen) {
+        closeWardrobeModal();
+      }
+    });
+
     // Scene pills
     document.querySelectorAll('.scene-pill').forEach((btn) => {
       btn.addEventListener('click', () => {
         hasUserSwitchedDialogue = true;
         isShowingWeatherGreeting = false;
+        const hadWardrobe = Boolean(activeWardrobeId);
+        if (hadWardrobe) {
+          activeWardrobeId = null;
+          window.EchidnaWardrobe?.clearWardrobeSelection({ persist: true });
+          updateWardrobeIndicatorUI();
+          syncStateToCloud(true);
+        }
         sceneMode = btn.getAttribute('data-scene-mode');
         isShocked = false;
         cancelShockRecovery();
@@ -2783,6 +3088,9 @@ ${calendarSummary}
         }
         if (activePanel && sceneMode !== 'study') closeDrawer();
         updateSceneVisuals(true);
+        if (hadWardrobe && live2dPreferred && window.EchidnaLive2D && window.EchidnaLive2D.isSupported()) {
+          enableLive2DMode({ silent: true });
+        }
       });
     });
 

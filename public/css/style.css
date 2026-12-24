@@ -95,7 +95,7 @@ html, body {
   object-fit: cover;
   object-position: center top;
   opacity: 0;
-  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s ease;
+  transition: opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1), filter 0.5s ease, transform 0.45s ease;
   pointer-events: none;
   user-select: none;
 }
@@ -431,6 +431,277 @@ html, body {
 
 .drawer-sheet.open {
   transform: translateY(0);
+}
+
+/* 3x3 Dressing Room (Wardrobe) Glassmorphism Modal */
+.wardrobe-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 42;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.24s ease;
+}
+
+.wardrobe-modal.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.wardrobe-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 13, 24, 0.54);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.wardrobe-modal-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-height: 86%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 24px;
+  background: rgba(248, 246, 241, 0.90);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  transform: translateY(14px) scale(0.96);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wardrobe-modal.open .wardrobe-modal-card {
+  transform: translateY(0) scale(1);
+}
+
+.wardrobe-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.wardrobe-header-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wardrobe-header-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 11px;
+  background: #243b53;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+  box-shadow: 0 3px 8px rgba(36, 59, 83, 0.25);
+}
+
+.wardrobe-modal-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.25;
+}
+
+.wardrobe-modal-sub {
+  margin: 1px 0 0;
+  font-size: 11px;
+  color: #475569;
+  line-height: 1.25;
+}
+
+.wardrobe-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  border: none;
+  background: rgba(148, 163, 184, 0.16);
+  color: #334155;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, transform 0.14s ease;
+}
+
+.wardrobe-close-btn:hover {
+  background: rgba(148, 163, 184, 0.32);
+}
+
+.wardrobe-close-btn:active {
+  transform: scale(0.94);
+}
+
+.wardrobe-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px;
+  overflow-y: auto;
+}
+
+.wardrobe-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  aspect-ratio: 3 / 4.2;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.72);
+  background: rgba(30, 41, 59, 0.14);
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
+  transition: transform 0.18s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.wardrobe-item:hover {
+  transform: translateY(-2px);
+  border-color: rgba(36, 59, 83, 0.55);
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.24);
+}
+
+.wardrobe-item:active {
+  transform: scale(0.96);
+}
+
+.wardrobe-item.is-selected {
+  border-color: #10b981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.38), 0 10px 22px rgba(16, 185, 129, 0.28);
+}
+
+.wardrobe-item-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 14%;
+  display: block;
+  transition: transform 0.3s ease;
+}
+
+.wardrobe-item:hover .wardrobe-item-img {
+  transform: scale(1.04);
+}
+
+.wardrobe-item-caption {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  padding: 18px 6px 6px;
+  background: linear-gradient(180deg, transparent 0%, rgba(15, 23, 42, 0.82) 100%);
+  color: #ffffff;
+}
+
+.wardrobe-item-name {
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.wardrobe-item-sub {
+  font-size: 9px;
+  color: rgba(226, 232, 240, 0.88);
+  line-height: 1.2;
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wardrobe-item-badge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  font-size: 9px;
+  font-weight: 700;
+  background: #10b981;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+  display: none;
+  align-items: center;
+}
+
+.wardrobe-item.is-selected .wardrobe-item-badge {
+  display: inline-flex;
+}
+
+.wardrobe-item-tag {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  padding: 1px 5px;
+  border-radius: 9999px;
+  font-size: 8.5px;
+  font-weight: 700;
+  background: rgba(245, 158, 11, 0.92);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.wardrobe-modal-footer {
+  padding: 10px 14px 12px;
+  border-top: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(255, 255, 255, 0.58);
+}
+
+.wardrobe-restore-btn {
+  width: 100%;
+  height: 38px;
+  border-radius: 13px;
+  border: 1px solid rgba(36, 59, 83, 0.24);
+  background: #243b53;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(36, 59, 83, 0.22);
+  transition: background-color 0.18s ease, transform 0.14s ease, opacity 0.18s ease;
+}
+
+.wardrobe-restore-btn:hover {
+  background: #1b2e42;
+}
+
+.wardrobe-restore-btn:active {
+  transform: scale(0.98);
+}
+
+.wardrobe-restore-btn.is-auto-active {
+  background: rgba(255, 255, 255, 0.85);
+  color: #334155;
+  border-color: rgba(148, 163, 184, 0.45);
+  box-shadow: none;
 }
 
 /* Subtle scrollbar inside drawer */

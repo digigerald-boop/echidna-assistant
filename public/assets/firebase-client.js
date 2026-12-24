@@ -244,6 +244,10 @@ function sanitizeStateForCloud(uid, rawState) {
   const rawModel = String(rawState?.aiPreferences?.model || 'gemini-3.5-flash-lite').trim();
   const model = MODEL_ID_REGEX.test(rawModel) ? rawModel : 'gemini-3.5-flash-lite';
 
+  const rawWardrobeId =
+    typeof rawState?.activeWardrobeId === 'string' ? rawState.activeWardrobeId.trim() : '';
+  const activeWardrobeId = /^[a-zA-Z0-9_-]{1,64}$/.test(rawWardrobeId) ? rawWardrobeId : null;
+
   return {
     ownerId: uid,
     needs,
@@ -257,6 +261,7 @@ function sanitizeStateForCloud(uid, rawState) {
       autoSpeak: rawState?.aiPreferences?.autoSpeak !== false,
       shareContext: rawState?.aiPreferences?.shareContext !== false
     },
+    activeWardrobeId,
     updatedAt: Date.now()
   };
 }

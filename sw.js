@@ -1,16 +1,16 @@
-const STATIC_CACHE = 'echidna-static-v9';
-const IMAGE_CACHE = 'echidna-images-v3';
+const STATIC_CACHE = 'echidna-static-v10';
+const IMAGE_CACHE = 'echidna-images-v4';
 
-// Core shell only — scene/outfit images and Live2D part PNGs are lazily cached on demand.
+// Core shell only — backgrounds, wardrobe outfits, and Live2D part PNGs are lazily cached on demand.
 const STATIC_SHELL = [
   '/',
   '/manifest.json',
-  '/css/style.css?v=20261224c',
-  '/js/live2d-controller.js?v=20261224c',
-  '/js/wardrobe.js?v=20261224c',
-  '/js/calendar.js?v=20261224c',
-  '/js/app.js?v=20261224c',
-  '/assets/firebase-client.js?v=20261224c',
+  '/css/style.css?v=20261224d',
+  '/js/live2d-controller.js?v=20261224d',
+  '/js/wardrobe.js?v=20261224d',
+  '/js/calendar.js?v=20261224d',
+  '/js/app.js?v=20261224d',
+  '/assets/firebase-client.js?v=20261224d',
   '/data/greetings.json',
   '/data/outfits.json',
   '/images/icons/app_icon_192.png'

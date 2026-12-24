@@ -35,10 +35,10 @@
     "skirt_pleated": {
       "src": "/live2d/echidna/skins/gothic_maid/skirt_pleated.png",
       "bounds": {
-        "x": 248,
-        "y": 700,
-        "w": 656,
-        "h": 712
+        "x": 375,
+        "y": 702,
+        "w": 403,
+        "h": 321
       }
     }
   }

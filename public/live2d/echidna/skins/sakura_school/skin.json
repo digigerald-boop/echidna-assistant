@@ -35,10 +35,10 @@
     "skirt_pleated": {
       "src": "/live2d/echidna/skins/sakura_school/skirt_pleated.png",
       "bounds": {
-        "x": 390,
-        "y": 726,
-        "w": 372,
-        "h": 286
+        "x": 424,
+        "y": 728,
+        "w": 305,
+        "h": 201
       }
     }
   }

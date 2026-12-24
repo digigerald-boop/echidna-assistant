@@ -32,11 +32,12 @@
     {
       "id": "beach_bikini_black",
       "name": "純黑鏤空泳裝",
-      "subtitle": "海灘陽光度假",
+      "subtitle": "Live2D 動態換裝",
       "image": "/images/wardrobe/beach_bikini_black.webp?v=20261224i",
       "filter": "brightness(1.03) saturate(1.08) contrast(1.02)",
       "themeColor": "#1c7eb8",
       "statusLabel": "海灘度假",
+      "live2dSkin": true,
       "quote": {
         "jp": "日差しが強いけれど、たまには潮風を浴びるのも悪くないね。ほら、見惚れていないで隣に座りなよ。",
         "zh": "陽光雖然有點強烈，不過偶爾吹吹海風也不錯呢。喂，別光顧著看呆了，快坐到我身邊來吧。"
@@ -45,11 +46,12 @@
     {
       "id": "beach_bikini_white",
       "name": "純白荷葉邊泳裝",
-      "subtitle": "無邊際藍天泳池",
+      "subtitle": "Live2D 動態換裝",
       "image": "/images/wardrobe/beach_bikini_white.webp?v=20261224e",
       "filter": "brightness(1.04) saturate(1.06) contrast(1.01)",
       "themeColor": "#1b89cc",
       "statusLabel": "泳池時光",
+      "live2dSkin": true,
       "quote": {
         "jp": "澄んだ水面と白いレース……私の銀髪によく似合っているだろう？今日は仕事のことは忘れてゆっくりしよう。",
         "zh": "清澈的水面配上純白蕾絲……和我的銀髮很相襯對吧？今天先把工作忘掉，一起悠閒地放鬆一下吧。"
@@ -58,11 +60,12 @@
     {
       "id": "sunset_yacht",
       "name": "黃昏度假長裙",
-      "subtitle": "夕陽海濱遊艇",
+      "subtitle": "Live2D 動態換裝",
       "image": "/images/wardrobe/sunset_yacht.webp",
       "filter": "sepia(0.08) saturate(1.12) brightness(1.01)",
       "themeColor": "#9a523c",
       "statusLabel": "黃昏海風",
+      "live2dSkin": true,
       "quote": {
         "jp": "水平線に沈む夕陽が綺麗だね。潮風に揺られながら、君とこんな穏やかな時間を過ごせるのは贅沢だよ。",
         "zh": "沉入海平線的夕陽真美呢。迎著微風搖曳，能和你一起度過這樣平靜的時光，真是奢侈的享受。"

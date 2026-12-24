@@ -411,7 +411,13 @@
     if (window.EchidnaLive2D && typeof window.EchidnaLive2D.hasOutfit === 'function') {
       return window.EchidnaLive2D.hasOutfit(outfitId);
     }
-    return outfitId === 'gothic_maid' || outfitId === 'sakura_school';
+    return (
+      outfitId === 'gothic_maid'
+      || outfitId === 'sakura_school'
+      || outfitId === 'beach_bikini_black'
+      || outfitId === 'beach_bikini_white'
+      || outfitId === 'sunset_yacht'
+    );
   }
 
   async function enableLive2DMode({ silent = false, outfitId = null } = {}) {
@@ -694,7 +700,7 @@
       .map((item) => {
         const selected = Boolean(activeWardrobeId && item.id === activeWardrobeId);
         const topTag = item.live2dSkin
-          ? '<span class="wardrobe-item-tag is-live2d">Live2D</span>'
+          ? '<span class="wardrobe-item-tag is-live2d">Live2D 動態</span>'
           : item.weekendBadge
           ? '<span class="wardrobe-item-tag">週末彩蛋</span>'
           : '';

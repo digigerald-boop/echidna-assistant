@@ -26,9 +26,16 @@ import {
   scaleTimeline
 } from '/live2d/engine/banana-live2d-bundle.js?v=20261224f';
 
-const ASSET_VERSION = '20261224n';
+const ASSET_VERSION = '20261224o';
 const RIG_URL = `/live2d/echidna/rig.json?v=${ASSET_VERSION}`;
-const LIVE2D_SKIN_IDS = new Set(['default', 'gothic_maid', 'sakura_school']);
+const LIVE2D_SKIN_IDS = new Set([
+  'default',
+  'gothic_maid',
+  'sakura_school',
+  'beach_bikini_black',
+  'beach_bikini_white',
+  'sunset_yacht'
+]);
 const MAX_DPR = 2;
 
 // Exact Echidna render tuning from langcore-live2d-studio/src/characters/echidna/pack.json
@@ -391,14 +398,57 @@ class EchidnaLive2DController {
     return data;
   }
 
+  async _resolveSkinConfig(skinId, seen = new Set()) {
+    const id = String(skinId || '').trim();
+    if (!id || seen.has(id)) {
+      return { parts: {}, extraParts: [], physicsOverrides: null };
+    }
+    seen.add(id);
+    const cfg = await this._loadSkinConfig(id);
+    let mergedParts = {};
+    let mergedExtra = [];
+    let mergedPhysics = null;
+
+    if (cfg && typeof cfg.extends === 'string' && cfg.extends.trim()) {
+      const parent = await this._resolveSkinConfig(cfg.extends.trim(), seen);
+      mergedParts = { ...parent.parts };
+      mergedExtra = Array.isArray(parent.extraParts) ? parent.extraParts.slice() : [];
+      if (parent.physicsOverrides && typeof parent.physicsOverrides === 'object') {
+        mergedPhysics = { ...parent.physicsOverrides };
+      }
+    }
+
+    if (cfg && cfg.parts && typeof cfg.parts === 'object') {
+      for (const [partId, ov] of Object.entries(cfg.parts)) {
+        mergedParts[partId] = { ...(mergedParts[partId] || {}), ...(ov || {}) };
+      }
+    }
+    if (cfg && Array.isArray(cfg.extraParts) && cfg.extraParts.length > 0) {
+      const byId = new Map(mergedExtra.map((p) => [p.id, p]));
+      for (const ep of cfg.extraParts) {
+        if (ep && ep.id) byId.set(ep.id, ep);
+      }
+      mergedExtra = Array.from(byId.values());
+    }
+    if (cfg && cfg.physicsOverrides && typeof cfg.physicsOverrides === 'object') {
+      mergedPhysics = { ...(mergedPhysics || {}), ...cfg.physicsOverrides };
+    }
+
+    return {
+      parts: mergedParts,
+      extraParts: mergedExtra,
+      physicsOverrides: mergedPhysics
+    };
+  }
+
   async _buildManifestForOutfit(outfitId) {
     const base = this.baseManifest;
     if (!base) return null;
     if (!outfitId || outfitId === 'default') {
-      return base;
+      return { manifest: base, physicsOverrides: null };
     }
-    const skinCfg = await this._loadSkinConfig(outfitId);
-    const overrides = (skinCfg && skinCfg.parts) || {};
+    const resolved = await this._resolveSkinConfig(outfitId);
+    const overrides = resolved.parts || {};
     const swappedParts = base.parts.map((part) => {
       const ov = overrides[part.id];
       if (!ov) return part; // Reuse all 29 head/face/eye/mouth/brow/hair/butterfly layers untouched
@@ -406,13 +456,26 @@ class EchidnaLive2DController {
         ...part,
         src: ov.src || part.src,
         bounds: ov.bounds ? { ...part.bounds, ...ov.bounds } : part.bounds,
-        pivot: Array.isArray(ov.pivot) ? ov.pivot.slice() : part.pivot
+        pivot: Array.isArray(ov.pivot) ? ov.pivot.slice() : part.pivot,
+        visible: ov.visible !== undefined ? Boolean(ov.visible) : part.visible,
+        opacity: ov.opacity !== undefined ? ov.opacity : part.opacity
       };
     });
+
+    const extraParts = Array.isArray(resolved.extraParts) ? resolved.extraParts : [];
+    const combinedParts = extraParts.length > 0
+      ? [...swappedParts, ...extraParts.map((ep) => ({ ...ep }))].sort(
+          (a, b) => (Number(a.zIndex) || 0) - (Number(b.zIndex) || 0)
+        )
+      : swappedParts;
+
     return {
-      ...base,
-      packId: `${base.packId || 'echidna'}-${outfitId}`,
-      parts: swappedParts
+      manifest: {
+        ...base,
+        packId: `${base.packId || 'echidna'}-${outfitId}`,
+        parts: combinedParts
+      },
+      physicsOverrides: resolved.physicsOverrides || null
     };
   }
 
@@ -425,9 +488,13 @@ class EchidnaLive2DController {
     if (this.currentOutfitId === targetId && !this.pendingOutfitId) {
       return true;
     }
+    if (!this.basePhysicsConfig) {
+      this.basePhysicsConfig = { ...this.physicsConfig };
+    }
     const token = ++this._outfitSwitchToken;
     try {
-      const nextManifest = await this._buildManifestForOutfit(targetId);
+      const built = await this._buildManifestForOutfit(targetId);
+      const nextManifest = built && built.manifest;
       if (!nextManifest || token !== this._outfitSwitchToken || !this.renderer) {
         return false;
       }
@@ -436,6 +503,10 @@ class EchidnaLive2DController {
       });
       if (token !== this._outfitSwitchToken) return false;
 
+      this.physicsConfig = createDefaultPhysicsConfig({
+        ...this.basePhysicsConfig,
+        ...(built.physicsOverrides || {})
+      });
       this.manifest = nextManifest;
       this.currentOutfitId = targetId;
       this.pendingOutfitId = null;
@@ -512,19 +583,27 @@ class EchidnaLive2DController {
         });
         this.baseManifest = baseManifest;
 
+        if (!this.basePhysicsConfig) {
+          this.basePhysicsConfig = { ...this.physicsConfig };
+        }
         const targetOutfit =
           this.pendingOutfitId && this.hasOutfit(this.pendingOutfitId)
             ? this.pendingOutfitId
             : 'default';
-        const activeManifest =
+        const built =
           targetOutfit !== 'default'
             ? await this._buildManifestForOutfit(targetOutfit)
-            : baseManifest;
+            : { manifest: baseManifest, physicsOverrides: null };
+        const activeManifest = (built && built.manifest) || baseManifest;
 
         await this.renderer.loadRig(activeManifest, ECHIDNA_RENDER_CONFIG, undefined, {
           resolveAssetUrl: this._resolveAssetUrl
         });
 
+        this.physicsConfig = createDefaultPhysicsConfig({
+          ...this.basePhysicsConfig,
+          ...((built && built.physicsOverrides) || {})
+        });
         this.manifest = activeManifest;
         this.currentOutfitId = targetOutfit;
         this.pendingOutfitId = null;

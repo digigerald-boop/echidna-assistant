@@ -38,25 +38,25 @@
     "hairModel": "analytic"
   },
   "jawMesh": {
-    "dropPx": 7.68,
-    "pivotY": 412.64,
-    "width": 99.37,
+    "dropPx": 2.2,
+    "pivotY": 419.5,
+    "width": 86,
     "bottomY": 444.66
   },
   "bust": {
     "left": [
-      620.5,
-      592.0
+      623,
+      594
     ],
     "right": [
-      531.5,
-      592.0
+      529,
+      594
     ],
     "radius": [
-      50.0,
-      46.0
+      55,
+      51
     ],
-    "amount": 1.15
+    "amount": 1.2
   },
   "physics": {
     "chains": [
@@ -982,8 +982,8 @@
         576.34,
         451.74
       ],
-      "meshCols": 14,
-      "meshRows": 14,
+      "meshCols": 18,
+      "meshRows": 20,
       "src": "./parts/face_base.png",
       "bounds": {
         "x": 507.45,
@@ -1344,10 +1344,10 @@
       "meshRows": 6,
       "src": "./parts/mouth_cavity.png",
       "bounds": {
-        "x": 560.12,
-        "y": 408.34,
-        "w": 32.23,
-        "h": 19.07
+        "x": 565.56,
+        "y": 412.2,
+        "w": 21.6,
+        "h": 11.4
       },
       "visible": true,
       "opacity": 1
@@ -1366,10 +1366,10 @@
       "meshRows": 4,
       "src": "./parts/mouth_tongue.png",
       "bounds": {
-        "x": 561.48,
-        "y": 414.24,
-        "w": 29.96,
-        "h": 19.52
+        "x": 566.66,
+        "y": 415.6,
+        "w": 19.4,
+        "h": 10.6
       },
       "visible": true,
       "opacity": 1,
@@ -1389,10 +1389,10 @@
       "meshRows": 2,
       "src": "./parts/mouth_teeth.png",
       "bounds": {
-        "x": 559.66,
-        "y": 406.07,
-        "w": 33.6,
-        "h": 8.63
+        "x": 565.96,
+        "y": 411.1,
+        "w": 20.8,
+        "h": 4.9
       },
       "visible": true,
       "opacity": 1,
@@ -1412,10 +1412,10 @@
       "meshRows": 6,
       "src": "./parts/mouth_lip_open.png",
       "bounds": {
-        "x": 560.12,
-        "y": 408.8,
-        "w": 32.23,
-        "h": 18.61
+        "x": 565.56,
+        "y": 412.4,
+        "w": 21.6,
+        "h": 11.1
       },
       "visible": true,
       "opacity": 1
@@ -1434,10 +1434,10 @@
       "meshRows": 4,
       "src": "./parts/mouth_pout.png",
       "bounds": {
-        "x": 569.2,
-        "y": 412.88,
-        "w": 14.98,
-        "h": 12.71
+        "x": 570.96,
+        "y": 413.4,
+        "w": 10.8,
+        "h": 8.6
       },
       "visible": true,
       "opacity": 1
@@ -1456,10 +1456,10 @@
       "meshRows": 4,
       "src": "./parts/mouth_closed.png",
       "bounds": {
-        "x": 562.59,
-        "y": 415.43,
-        "w": 27.54,
-        "h": 4.79
+        "x": 565.86,
+        "y": 415.95,
+        "w": 21,
+        "h": 3.7
       },
       "visible": true,
       "opacity": 1

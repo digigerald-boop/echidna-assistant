@@ -26,7 +26,7 @@ import {
   scaleTimeline
 } from '/live2d/engine/banana-live2d-bundle.js';
 
-const ASSET_VERSION = '20261224b';
+const ASSET_VERSION = '20261224c';
 const RIG_URL = `/live2d/echidna/rig.json?v=${ASSET_VERSION}`;
 const MAX_DPR = 2;
 
@@ -61,7 +61,7 @@ for (const preset of EXPRESSION_PRESETS) {
   PRESET_MAP[preset.id] = preset.params;
 }
 
-// Expressive presets tuned for Echidna
+// Expressive presets tuned for Echidna (delicate petite mouth & gentle jaw movement)
 const CUSTOM_EXPRESSIONS = Object.freeze({
   neutral: {
     ParamEyeLOpen: 1.0,
@@ -76,7 +76,7 @@ const CUSTOM_EXPRESSIONS = Object.freeze({
     ParamBrowLForm: 0.05,
     ParamBrowRForm: 0.05,
     ParamMouthOpenY: 0,
-    ParamMouthForm: 0.28,
+    ParamMouthForm: 0.22,
     ParamMouthFunnel: 0,
     ParamMouthPucker: 0,
     ParamMouthX: 0,
@@ -99,7 +99,7 @@ const CUSTOM_EXPRESSIONS = Object.freeze({
     ParamMouthOpenY: 0,
     ParamMouthForm: 0.05,
     ParamMouthFunnel: 0,
-    ParamMouthPucker: 0.08,
+    ParamMouthPucker: 0,
     ParamMouthX: 0,
     ParamCheekPuff: 0,
     ParamCheek: 0.15
@@ -115,9 +115,9 @@ const CUSTOM_EXPRESSIONS = Object.freeze({
     ParamBrowRY: 0.44,
     ParamBrowLAngle: 0.2,
     ParamBrowRAngle: 0.2,
-    ParamMouthOpenY: 0.24,
-    ParamMouthForm: 0.96,
-    ParamMouthFunnel: 0.05,
+    ParamMouthOpenY: 0.12,
+    ParamMouthForm: 0.56,
+    ParamMouthFunnel: 0,
     ParamMouthPucker: 0,
     ParamMouthX: 0,
     ParamCheekPuff: 0,
@@ -134,10 +134,10 @@ const CUSTOM_EXPRESSIONS = Object.freeze({
     ParamBrowRY: 0.88,
     ParamBrowLAngle: 0.35,
     ParamBrowRAngle: 0.35,
-    ParamMouthOpenY: 0.78,
-    ParamMouthForm: -0.18,
-    ParamMouthFunnel: 0.85,
-    ParamMouthPucker: 0.35,
+    ParamMouthOpenY: 0.38,
+    ParamMouthForm: -0.1,
+    ParamMouthFunnel: 0.42,
+    ParamMouthPucker: 0.18,
     ParamMouthX: 0,
     ParamCheekPuff: 0,
     ParamCheek: 0.65
@@ -155,18 +155,21 @@ const CUSTOM_EXPRESSIONS = Object.freeze({
     ParamBrowRAngle: 0.52,
     ParamBrowLForm: 0.38,
     ParamBrowRForm: 0.38,
-    ParamMouthOpenY: 0.1,
-    ParamMouthForm: 0.36,
-    ParamMouthFunnel: 0.12,
-    ParamMouthPucker: 0.45,
-    ParamMouthX: -0.18,
-    ParamCheekPuff: 0.22,
+    ParamMouthOpenY: 0.04,
+    ParamMouthForm: 0.24,
+    ParamMouthFunnel: 0.04,
+    ParamMouthPucker: 0.16,
+    ParamMouthX: -0.06,
+    ParamCheekPuff: 0.06,
     ParamCheek: 1.0
   },
   amused: {
     ...(PRESET_MAP.amused || {}),
-    ParamMouthOpenY: 0.18,
-    ParamMouthForm: 0.88,
+    ParamMouthOpenY: 0.1,
+    ParamMouthForm: 0.5,
+    ParamMouthFunnel: 0,
+    ParamMouthPucker: 0,
+    ParamMouthX: 0.12,
     ParamCheekPuff: 0,
     ParamCheek: 0.68
   }
@@ -1138,10 +1141,21 @@ class EchidnaLive2DController {
       }
 
       const vowelParams = VOWEL_MAP[visemeId] || VOWEL_MAP.REST || {};
-      const mAlpha = 1 - Math.exp(-26 * dt);
+      const mAlpha = 1 - Math.exp(-22 * dt);
       for (const key of MOUTH_PARAM_KEYS) {
         const rawTarget = typeof vowelParams[key] === 'number' ? vowelParams[key] : 0;
-        const scaled = key === 'ParamMouthOpenY' ? rawTarget * envelope : rawTarget;
+        let scaled = rawTarget;
+        if (key === 'ParamMouthOpenY') {
+          scaled = rawTarget * envelope * 0.48;
+        } else if (key === 'ParamMouthFunnel') {
+          scaled = rawTarget * 0.44;
+        } else if (key === 'ParamMouthPucker') {
+          scaled = rawTarget * 0.38;
+        } else if (key === 'ParamMouthForm') {
+          scaled = clamp(rawTarget * 0.55 + 0.12, -0.25, 0.52);
+        } else if (key === 'ParamMouthX') {
+          scaled = clamp(rawTarget * 0.35, -0.2, 0.2);
+        }
         ls.mouthCurrent[key] = lerp(ls.mouthCurrent[key] || 0, scaled, mAlpha);
       }
     } else if (ls.weight > 0.002) {
@@ -1251,6 +1265,14 @@ class EchidnaLive2DController {
 
     // 6. AIUEO Lip-Sync overrides mouth parameters cleanly while speaking
     this._stepLipSync(dt, nowMs, working);
+
+    // Hard safety clamps on mouth & jaw-driving channels to prevent any lip/chin clipping or tearing
+    working.ParamMouthOpenY = clamp(working.ParamMouthOpenY, 0, 0.5);
+    working.ParamMouthFunnel = clamp(working.ParamMouthFunnel, 0, 0.45);
+    working.ParamMouthPucker = clamp(working.ParamMouthPucker, 0, 0.38);
+    working.ParamMouthForm = clamp(working.ParamMouthForm, -0.28, 0.62);
+    working.ParamMouthX = clamp(working.ParamMouthX, -0.2, 0.2);
+    working.ParamCheekPuff = clamp(working.ParamCheekPuff, 0, 0.12);
 
     // 7. Physics step (breathing, natural blinking, lively hair, 2-tier gothic dress & bust)
     const solved = this.physics.update(

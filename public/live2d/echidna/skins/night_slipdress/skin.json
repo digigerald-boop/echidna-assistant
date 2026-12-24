@@ -1,0 +1,139 @@
+{
+  "id": "night_slipdress",
+  "name": "星空絲質睡衣",
+  "physicsOverrides": {
+    "clothIntensity": 1.56,
+    "hairDamping": 0.72
+  },
+  "parts": {
+    "arm_R": {
+      "src": "/live2d/echidna/skins/night_slipdress/arm_R.png",
+      "bounds": {
+        "x": 324,
+        "y": 469,
+        "w": 193,
+        "h": 455
+      }
+    },
+    "arm_L": {
+      "src": "/live2d/echidna/skins/night_slipdress/arm_L.png",
+      "bounds": {
+        "x": 636,
+        "y": 469,
+        "w": 193,
+        "h": 455
+      }
+    },
+    "body_inner": {
+      "src": "/live2d/echidna/skins/night_slipdress/body_inner.png",
+      "bounds": {
+        "x": 401.48,
+        "y": 400,
+        "w": 349.04,
+        "h": 1100
+      }
+    },
+    "neck_shadow": {
+      "src": "/live2d/echidna/skins/night_slipdress/neck_shadow.png"
+    },
+    "skirt_pleated": {
+      "src": "/live2d/echidna/skins/night_slipdress/slip_skirt.png",
+      "bounds": {
+        "x": 443,
+        "y": 714,
+        "w": 267,
+        "h": 287
+      },
+      "pivot": [
+        576.34,
+        728.0
+      ]
+    }
+  },
+  "extraParts": [
+    {
+      "id": "skirt_robe_back",
+      "name": "Sheer Lace Robe Back",
+      "group": "body",
+      "zIndex": 0.35,
+      "pivot": [
+        576.34,
+        610.0
+      ],
+      "meshCols": 12,
+      "meshRows": 16,
+      "src": "/live2d/echidna/skins/night_slipdress/robe_back.png",
+      "bounds": {
+        "x": 421,
+        "y": 602,
+        "w": 311,
+        "h": 476
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "sleeve_R",
+      "name": "Sheer Lace Right Sleeve",
+      "group": "body",
+      "zIndex": 5.3,
+      "pivot": [
+        495.51,
+        494.28
+      ],
+      "meshCols": 10,
+      "meshRows": 12,
+      "src": "/live2d/echidna/skins/night_slipdress/robe_sleeve_R.png",
+      "bounds": {
+        "x": 336,
+        "y": 559,
+        "w": 114,
+        "h": 320
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "sleeve_L",
+      "name": "Sheer Lace Left Sleeve",
+      "group": "body",
+      "zIndex": 5.4,
+      "pivot": [
+        657.17,
+        494.97
+      ],
+      "meshCols": 10,
+      "meshRows": 12,
+      "src": "/live2d/echidna/skins/night_slipdress/robe_sleeve_L.png",
+      "bounds": {
+        "x": 703,
+        "y": 558,
+        "w": 115,
+        "h": 321
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "ribbon_robe_front",
+      "name": "Sheer Lace Robe Front Drapes",
+      "group": "body",
+      "zIndex": 5.7,
+      "pivot": [
+        576.34,
+        600.0
+      ],
+      "meshCols": 14,
+      "meshRows": 16,
+      "src": "/live2d/echidna/skins/night_slipdress/robe_front.png",
+      "bounds": {
+        "x": 385,
+        "y": 549,
+        "w": 384,
+        "h": 579
+      },
+      "visible": true,
+      "opacity": 1
+    }
+  ]
+}

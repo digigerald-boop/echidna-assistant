@@ -419,6 +419,8 @@
       || outfitId === 'sunset_yacht'
       || outfitId === 'sporty_home'
       || outfitId === 'onsen_yukata'
+      || outfitId === 'night_slipdress'
+      || outfitId === 'vampire_gothic'
     );
   }
 

@@ -1,0 +1,118 @@
+{
+  "id": "vampire_gothic",
+  "name": "暗夜吸血鬼",
+  "physicsOverrides": {
+    "clothIntensity": 1.44,
+    "hairDamping": 0.76
+  },
+  "parts": {
+    "arm_R": {
+      "src": "/live2d/echidna/skins/vampire_gothic/arm_R.png",
+      "bounds": {
+        "x": 324,
+        "y": 469,
+        "w": 193,
+        "h": 455
+      }
+    },
+    "arm_L": {
+      "src": "/live2d/echidna/skins/vampire_gothic/arm_L.png",
+      "bounds": {
+        "x": 636,
+        "y": 469,
+        "w": 193,
+        "h": 455
+      }
+    },
+    "body_inner": {
+      "src": "/live2d/echidna/skins/vampire_gothic/body_inner.png",
+      "bounds": {
+        "x": 401.48,
+        "y": 400,
+        "w": 349.04,
+        "h": 1100
+      }
+    },
+    "neck_shadow": {
+      "src": "/live2d/echidna/skins/vampire_gothic/neck_shadow.png"
+    },
+    "skirt_pleated": {
+      "src": "/live2d/echidna/skins/vampire_gothic/skirt_main.png",
+      "bounds": {
+        "x": 392,
+        "y": 714,
+        "w": 368,
+        "h": 244
+      },
+      "pivot": [
+        576.34,
+        728.0
+      ]
+    }
+  },
+  "extraParts": [
+    {
+      "id": "skirt_cape_back",
+      "name": "Vampire Bat-Wing Cape Back",
+      "group": "body",
+      "zIndex": 0.3,
+      "pivot": [
+        576.34,
+        468.0
+      ],
+      "meshCols": 14,
+      "meshRows": 16,
+      "src": "/live2d/echidna/skins/vampire_gothic/cape_back.png",
+      "bounds": {
+        "x": 350,
+        "y": 418,
+        "w": 455,
+        "h": 443
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "body_choker",
+      "name": "Vampire Velvet Choker & Cross",
+      "group": "body",
+      "zIndex": 4.3,
+      "pivot": [
+        576.34,
+        465.0
+      ],
+      "meshCols": 8,
+      "meshRows": 8,
+      "src": "/live2d/echidna/skins/vampire_gothic/choker_collar.png",
+      "bounds": {
+        "x": 530,
+        "y": 424,
+        "w": 92,
+        "h": 107
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "ribbon_skirt_lace",
+      "name": "Gothic Lace Petticoat & Silver Chains",
+      "group": "body",
+      "zIndex": 5.5,
+      "pivot": [
+        576.34,
+        735.0
+      ],
+      "meshCols": 14,
+      "meshRows": 12,
+      "src": "/live2d/echidna/skins/vampire_gothic/skirt_lace_chains.png",
+      "bounds": {
+        "x": 392,
+        "y": 778,
+        "w": 368,
+        "h": 196
+      },
+      "visible": true,
+      "opacity": 1
+    }
+  ]
+}

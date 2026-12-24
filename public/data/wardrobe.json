@@ -4,11 +4,12 @@
     {
       "id": "vampire_gothic",
       "name": "暗夜吸血鬼",
-      "subtitle": "短版哥德馬甲",
+      "subtitle": "Live2D 動態換裝",
       "image": "/images/wardrobe/vampire_gothic.webp",
       "filter": "contrast(1.05) saturate(1.06) brightness(0.98)",
       "themeColor": "#1d1221",
       "statusLabel": "暗夜魅惑",
+      "live2dSkin": true,
       "quote": {
         "jp": "ふふっ……今夜の私は少し大胆だろう？君の知識も、その鼓動も、全部私に差し出してもらうよ。",
         "zh": "呵呵……今晚的我是不是有點大膽呢？你的知識也好、心跳也罷，全部都要交給我喔。"
@@ -88,11 +89,12 @@
     {
       "id": "night_slipdress",
       "name": "星空絲質睡衣",
-      "subtitle": "夜色陽台陪伴",
+      "subtitle": "Live2D 動態換裝",
       "image": "/images/wardrobe/night_slipdress.webp?v=20261224h",
       "filter": "brightness(0.97) contrast(1.04) saturate(1.05)",
       "themeColor": "#101b36",
       "statusLabel": "星空晚安",
+      "live2dSkin": true,
       "quote": {
         "jp": "もうこんな時間か。眠れないなら、このまま星を眺めながら私の声を聞いていなよ。ゆっくりおやすみ。",
         "zh": "已經這個時間了啊。如果睡不著的話，就這樣看著星空、聽聽我的聲音吧。祝你今晚有個好夢。"

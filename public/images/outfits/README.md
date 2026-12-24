@@ -1,0 +1,15 @@
+# 2D / Live2D Echidna Standing Outfit Reference Pack
+
+This folder preserves the original 9 front-facing standing WebP illustrations of Echidna (for future 2D / Live2D rigging, part splitting, and outfit swapping):
+
+- `vampire_gothic.webp` — 暗夜吸血鬼・短版哥德馬甲
+- `gothic_maid.webp` — 經典哥德女僕・週末限定彩蛋
+- `beach_bikini_black.webp` — 純黑綁帶比基尼・海灘陽光度假
+- `beach_bikini_white.webp` — 純白荷葉邊泳裝・無邊際藍天泳池
+- `sunset_yacht.webp` — 黃昏度假長裙・夕陽海濱遊艇
+- `onsen_yukata.webp` — 溫泉微敞浴衣・木質湯屋度假
+- `night_slipdress.webp` — 星空絲質睡衣・夜色陽台陪伴
+- `sakura_school.webp` — 櫻花水手制服・日文小教室學園
+- `sporty_home.webp` — 日系居家運動・白削肩＋黑真理褲
+
+*(Dynamic posed Dressing Room showcase illustrations live separately in `public/images/wardrobe/`, and default home time-slot scenes live in `public/images/backgrounds/`.)*

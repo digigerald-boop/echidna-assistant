@@ -249,7 +249,7 @@
       isNew = true;
       img = document.createElement('img');
       img.id = `sprite-${keyPrefix}-${item.id}`;
-      img.className = 'sprite-layer';
+      img.className = keyPrefix === 'wardrobe' ? 'sprite-layer is-wardrobe' : 'sprite-layer';
       img.alt = item.name || '艾姬多娜';
       img.decoding = 'async';
       img.loading = 'lazy';
@@ -285,8 +285,14 @@
       activateClasses();
     }
 
-    if (ambientBgEl && item.image) {
-      ambientBgEl.style.backgroundImage = `url("${item.image}")`;
+    if (item.image) {
+      if (ambientBgEl) {
+        ambientBgEl.style.backgroundImage = `url("${item.image}")`;
+      }
+      const spriteBlurEl = document.getElementById('spriteBackdropBlur');
+      if (spriteBlurEl) {
+        spriteBlurEl.style.backgroundImage = `url("${item.image}")`;
+      }
     }
 
     const themeMeta = document.getElementById('themeColorMeta');

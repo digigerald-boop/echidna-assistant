@@ -13,15 +13,15 @@
   <link rel="apple-touch-icon" sizes="192x192" href="/images/icons/app_icon_192.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="/images/icons/app_icon_192.png" />
   <link rel="manifest" href="/manifest.json" />
-  <link rel="stylesheet" href="/css/style.css?v=20261224j" />
+  <link rel="stylesheet" href="/css/style.css?v=20261224k" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script type="module" src="/assets/firebase-client.js?v=20261224j"></script>
-  <script type="module" src="/js/live2d-controller.js?v=20261224j"></script>
-  <script defer src="/js/wardrobe.js?v=20261224j"></script>
-  <script defer src="/js/calendar.js?v=20261224j"></script>
-  <script defer src="/js/app.js?v=20261224j"></script>
+  <script type="module" src="/assets/firebase-client.js?v=20261224k"></script>
+  <script type="module" src="/js/live2d-controller.js?v=20261224k"></script>
+  <script defer src="/js/wardrobe.js?v=20261224k"></script>
+  <script defer src="/js/calendar.js?v=20261224k"></script>
+  <script defer src="/js/app.js?v=20261224k"></script>
 </head>
 <body>
   <div id="ambientBg" class="ambient-bg"></div>
@@ -29,7 +29,9 @@
   <div class="stage-wrapper">
     <main id="stage" class="stage" aria-label="艾姬多娜個人助理主頁">
       <!-- Lazy-loaded WebP Sprite Stage (populated on-demand by wardrobe.js) -->
-      <div id="spriteStage" class="sprite-stage" aria-hidden="true"></div>
+      <div id="spriteStage" class="sprite-stage" aria-hidden="true">
+        <div id="spriteBackdropBlur" class="sprite-backdrop-blur" aria-hidden="true"></div>
+      </div>
 
       <!-- Live2D Animated Video / Soft-Blurred Scene Atmosphere Backdrop & Transparent WebGL2 Foreground -->
       <div id="live2dBackdrop" class="live2d-backdrop" data-mood="day" aria-hidden="true">
@@ -297,10 +299,12 @@
             <button
               id="muteBtn"
               type="button"
-              aria-label="靜音切換"
+              aria-label="語音開關（目前預設關閉）"
+              aria-pressed="true"
+              title="目前語音已關閉（點擊開啟語音）"
               class="w-7 h-7 rounded-full text-slate-700 hover:bg-slate-200/70 flex items-center justify-center transition shrink-0"
             >
-              <i id="muteIcon" data-lucide="volume-2" class="w-4 h-4"></i>
+              <i id="muteIcon" data-lucide="volume-x" class="w-4 h-4 text-rose-500"></i>
             </button>
           </div>
 

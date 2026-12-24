@@ -14,7 +14,24 @@
   const WEATHER_OUTFIT_CACHE_KEY = 'echidna_weather_outfit_greeting_v1';
   const WEATHER_GREETING_SEEN_KEY = 'echidna_weather_greeting_seen_date_v1';
   const LIVE2D_PREF_KEY = 'echidna_live2d_enabled_v1';
+  const VOICE_MUTED_KEY = 'echidna_voice_muted_v1';
   const GREETINGS_URL = '/data/greetings.json';
+
+  function loadVoiceMutedPreference() {
+    try {
+      const raw = localStorage.getItem(VOICE_MUTED_KEY);
+      if (raw === null) return true; // Default voice OFF (muted)
+      return raw !== '0' && raw !== 'false';
+    } catch (_e) {
+      return true;
+    }
+  }
+
+  function saveVoiceMutedPreference(muted) {
+    try {
+      localStorage.setItem(VOICE_MUTED_KEY, muted ? '1' : '0');
+    } catch (_e) {}
+  }
 
   function loadLive2DPreference() {
     try {
@@ -109,7 +126,7 @@
   const DEFAULT_AI_CONFIG = {
     apiKey: '',
     model: 'gemini-3.5-flash-lite',
-    autoSpeak: true,
+    autoSpeak: false,
     shareContext: true,
     ttsEngine: 'gemini',
     ttsVoice: 'Leda',
@@ -382,7 +399,7 @@
   async function ensureLive2DControllerLoaded() {
     if (window.EchidnaLive2D) return window.EchidnaLive2D;
     try {
-      await import('/js/live2d-controller.js?v=20261224j');
+      await import('/js/live2d-controller.js?v=20261224k');
     } catch (err) {
       console.warn('Dynamic Live2D controller import failed:', err);
     }
@@ -1300,7 +1317,7 @@
   // =========================================================
   // 5. Voice Synthesis (Gemini 3.8 AI Japanese TTS + Browser Fallback) & Music Box BGM
   // =========================================================
-  let isMuted = false;
+  let isMuted = loadVoiceMutedPreference();
   let isPlayingVoice = false;
   let voiceSessionCounter = 0;
   let voiceProgressTimer = null;
@@ -1309,6 +1326,18 @@
   let ttsAbortController = null;
   const ttsAudioCache = new Map(); // cacheKey -> objectUrl (max 60 clips)
   const MAX_TTS_CACHE = 60;
+
+  function updateMuteButtonUI() {
+    const btn = document.getElementById('muteBtn');
+    if (!btn) return;
+    btn.setAttribute('aria-pressed', isMuted ? 'true' : 'false');
+    btn.setAttribute('aria-label', isMuted ? '語音開關（目前已關閉）' : '語音開關（目前已開啟）');
+    btn.title = isMuted ? '目前語音已關閉（點擊開啟語音）' : '目前語音已開啟（點擊靜音）';
+    btn.innerHTML = isMuted
+      ? '<i data-lucide="volume-x" class="w-4 h-4 text-rose-500"></i>'
+      : '<i data-lucide="volume-2" class="w-4 h-4"></i>';
+    refreshIcons(btn);
+  }
 
   function refreshIcons(root) {
     if (window.lucide && typeof window.lucide.createIcons === 'function') {
@@ -1882,6 +1911,10 @@
     stopVoicePlayback(true);
     const sessionId = voiceSessionCounter;
     const onEnded = typeof overrideOpts?.onEnded === 'function' ? overrideOpts.onEnded : null;
+    if (isMuted && !overrideOpts?.isPreview) {
+      if (onEnded) onEnded();
+      return;
+    }
     const text = (typeof overrideText === 'string' ? overrideText : document.getElementById('jpLine').textContent).trim();
     if (!text) {
       if (onEnded) onEnded();
@@ -1893,7 +1926,7 @@
     const styleId = overrideOpts?.ttsStyle || aiConfig.ttsStyle || DEFAULT_AI_CONFIG.ttsStyle;
     const apiKeyOverride = typeof overrideOpts?.apiKey === 'string' ? overrideOpts.apiKey : undefined;
     const activeKey = (apiKeyOverride !== undefined ? apiKeyOverride : aiConfig.apiKey || '').trim();
-    const canUseGeminiTts = !isMuted && engine === 'gemini' && (Boolean(activeKey) || Boolean(currentUser && serverGeminiEnabled));
+    const canUseGeminiTts = (!isMuted || Boolean(overrideOpts?.isPreview)) && engine === 'gemini' && (Boolean(activeKey) || Boolean(currentUser && serverGeminiEnabled));
 
     if (!canUseGeminiTts) {
       playBrowserSpeechFallback(text, sessionId, onEnded);
@@ -3390,9 +3423,12 @@ ${calendarSummary}
       isShowingWeatherGreeting = false;
       renderCurrentDialogue(true);
     });
+    updateMuteButtonUI();
     document.getElementById('voicePlayBtn').addEventListener('click', () => {
       if (isPlayingVoice) {
         stopVoicePlayback(false);
+      } else if (isMuted) {
+        showToast('語音目前已關閉，請先點擊右側喇叭開啟');
       } else {
         playCurrentVoice();
       }
@@ -3400,13 +3436,10 @@ ${calendarSummary}
     document.getElementById('bgmBtn').addEventListener('click', toggleBGM);
     document.getElementById('muteBtn').addEventListener('click', () => {
       isMuted = !isMuted;
-      const btn = document.getElementById('muteBtn');
-      btn.innerHTML = isMuted
-        ? '<i data-lucide="volume-x" class="w-4 h-4 text-rose-500"></i>'
-        : '<i data-lucide="volume-2" class="w-4 h-4"></i>';
-      refreshIcons(btn);
+      saveVoiceMutedPreference(isMuted);
+      updateMuteButtonUI();
       if (isMuted) stopVoicePlayback(false);
-      showToast(isMuted ? '已靜音' : '已取消靜音');
+      showToast(isMuted ? '已關閉語音' : '已開啟語音');
     });
 
     // Delegated events inside drawerBody

@@ -78,6 +78,13 @@ html, body {
   overflow: hidden;
   pointer-events: none;
   user-select: none;
+  z-index: 2;
+  opacity: 1;
+  transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stage.live2d-active .sprite-stage {
+  opacity: 0;
 }
 
 .sprite-layer {
@@ -95,6 +102,114 @@ html, body {
 
 .sprite-layer.active {
   opacity: 1;
+}
+
+/* Live2D soft-blurred atmospheric backdrop & WebGL2 foreground */
+.live2d-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stage.live2d-active .live2d-backdrop {
+  opacity: 1;
+}
+
+.live2d-backdrop-art {
+  position: absolute;
+  inset: -24px;
+  background-size: cover;
+  background-position: center top;
+  filter: blur(22px) saturate(1.12) brightness(0.92);
+  transform: scale(1.08);
+  transition: background-image 0.65s ease, filter 0.65s ease;
+}
+
+.live2d-backdrop-tint {
+  position: absolute;
+  inset: 0;
+  transition: background 0.65s ease;
+  background:
+    radial-gradient(circle at 50% 24%, rgba(255, 255, 255, 0.32) 0%, transparent 56%),
+    linear-gradient(180deg, rgba(186, 224, 250, 0.44) 0%, rgba(125, 184, 224, 0.28) 48%, rgba(36, 59, 83, 0.56) 100%);
+}
+
+.live2d-backdrop[data-mood="day"] .live2d-backdrop-art {
+  filter: blur(22px) saturate(1.14) brightness(0.98);
+}
+.live2d-backdrop[data-mood="day"] .live2d-backdrop-tint {
+  background:
+    radial-gradient(circle at 50% 22%, rgba(255, 252, 240, 0.36) 0%, transparent 58%),
+    linear-gradient(180deg, rgba(164, 214, 248, 0.38) 0%, rgba(196, 232, 228, 0.24) 50%, rgba(30, 56, 78, 0.52) 100%);
+}
+
+.live2d-backdrop[data-mood="sunset"] .live2d-backdrop-art {
+  filter: blur(22px) saturate(1.25) brightness(0.9);
+}
+.live2d-backdrop[data-mood="sunset"] .live2d-backdrop-tint {
+  background:
+    radial-gradient(circle at 50% 26%, rgba(255, 214, 165, 0.38) 0%, transparent 58%),
+    linear-gradient(180deg, rgba(226, 132, 108, 0.42) 0%, rgba(176, 98, 108, 0.32) 52%, rgba(44, 28, 48, 0.68) 100%);
+}
+
+.live2d-backdrop[data-mood="night"] .live2d-backdrop-art {
+  filter: blur(24px) saturate(1.1) brightness(0.62);
+}
+.live2d-backdrop[data-mood="night"] .live2d-backdrop-tint {
+  background:
+    radial-gradient(circle at 50% 20%, rgba(147, 197, 253, 0.22) 0%, transparent 54%),
+    linear-gradient(180deg, rgba(15, 28, 60, 0.56) 0%, rgba(23, 37, 74, 0.44) 52%, rgba(8, 12, 26, 0.78) 100%);
+}
+
+.live2d-backdrop[data-mood="study"] .live2d-backdrop-art {
+  filter: blur(24px) saturate(1.05) brightness(0.72);
+}
+.live2d-backdrop[data-mood="study"] .live2d-backdrop-tint {
+  background:
+    radial-gradient(circle at 50% 28%, rgba(253, 224, 171, 0.26) 0%, transparent 58%),
+    linear-gradient(180deg, rgba(38, 34, 48, 0.54) 0%, rgba(56, 44, 52, 0.44) 52%, rgba(18, 18, 28, 0.76) 100%);
+}
+
+.live2d-backdrop[data-mood="shock"] .live2d-backdrop-art {
+  filter: blur(20px) saturate(1.22) brightness(0.95);
+}
+.live2d-backdrop[data-mood="shock"] .live2d-backdrop-tint {
+  background:
+    radial-gradient(circle at 50% 30%, rgba(254, 205, 211, 0.32) 0%, transparent 56%),
+    linear-gradient(180deg, rgba(148, 196, 236, 0.4) 0%, rgba(190, 214, 224, 0.28) 52%, rgba(34, 48, 72, 0.58) 100%);
+}
+
+.live2d-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  transform: translate3d(0, 6px, 0) scale(0.99);
+  transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1), transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stage.live2d-active .live2d-canvas {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.live2d-toggle-btn.is-on {
+  background: rgba(16, 185, 129, 0.26);
+  border-color: rgba(110, 231, 183, 0.65);
+  color: #ecfdf5;
+}
+
+.live2d-toggle-btn.is-off #live2dToggleDot {
+  background-color: #94a3b8;
 }
 
 /* Reserved animation hook for future outfit spinOnClick interaction */

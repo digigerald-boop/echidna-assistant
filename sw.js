@@ -1,16 +1,16 @@
-const STATIC_CACHE = 'echidna-static-v6';
+const STATIC_CACHE = 'echidna-static-v7';
 const IMAGE_CACHE = 'echidna-images-v1';
 
-// Core shell only — scene/outfit images are intentionally NOT precached
-// so wardrobe.js lazy-loads only the active timeSlot image on first load.
+// Core shell only — scene/outfit images and Live2D part PNGs are lazily cached on demand.
 const STATIC_SHELL = [
   '/',
   '/manifest.json',
-  '/css/style.css?v=20261223e',
-  '/js/wardrobe.js?v=20261223e',
-  '/js/calendar.js?v=20261223e',
-  '/js/app.js?v=20261223e',
-  '/assets/firebase-client.js?v=20261223e',
+  '/css/style.css?v=20261224a',
+  '/js/live2d-controller.js?v=20261224a',
+  '/js/wardrobe.js?v=20261224a',
+  '/js/calendar.js?v=20261224a',
+  '/js/app.js?v=20261224a',
+  '/assets/firebase-client.js?v=20261224a',
   '/data/greetings.json',
   '/data/outfits.json',
   '/images/icons/app_icon_192.png'
@@ -44,8 +44,8 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/') || url.pathname === '/healthz') return;
 
-  // Cache-first for scene/outfit/icon images once lazily loaded
-  if (url.pathname.startsWith('/images/')) {
+  // Cache-first for scene/outfit/icon images and Live2D part textures once lazily loaded
+  if (url.pathname.startsWith('/images/') || url.pathname.startsWith('/live2d/echidna/parts/')) {
     event.respondWith(
       caches.open(IMAGE_CACHE).then(async (cache) => {
         const cached = await cache.match(request);

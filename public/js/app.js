@@ -13,7 +13,24 @@
   const AI_CONFIG_KEY = 'echidna_gemini_config_v1';
   const WEATHER_OUTFIT_CACHE_KEY = 'echidna_weather_outfit_greeting_v1';
   const WEATHER_GREETING_SEEN_KEY = 'echidna_weather_greeting_seen_date_v1';
+  const LIVE2D_PREF_KEY = 'echidna_live2d_enabled_v1';
   const GREETINGS_URL = '/data/greetings.json';
+
+  function loadLive2DPreference() {
+    try {
+      const raw = localStorage.getItem(LIVE2D_PREF_KEY);
+      if (raw === null) return true; // Default ON
+      return raw !== '0' && raw !== 'false';
+    } catch (_e) {
+      return true;
+    }
+  }
+
+  function saveLive2DPreference(enabled) {
+    try {
+      localStorage.setItem(LIVE2D_PREF_KEY, enabled ? '1' : '0');
+    } catch (_e) {}
+  }
 
   const DEFAULT_DATA = {
     needs: [],
@@ -210,6 +227,126 @@
   let latestWeather = null;
   let weatherGeminiInFlight = false;
 
+  // Live2D interactive foreground state
+  let live2dPreferred = loadLive2DPreference();
+  let live2dActive = false;
+  let live2dSupported = true;
+  let live2dInitializing = false;
+
+  const LIVE2D_SMILE_QUOTES = [
+    {
+      jp: 'ふふっ、そんなに私の顔が気になるのかい？……まあ、君にならいくら見つめられても悪くない気分だよ。',
+      zh: '呵呵，就這麼在意我的臉嗎？……嘛，如果是你的話，不管看多久我都覺得心情還不錯喔。'
+    },
+    {
+      jp: 'くすぐったいじゃないか、もう。そんなに構ってほしいなら、極上の紅茶をもう一杯淹れてあげようか？',
+      zh: '很癢耶，真是的。這麼想找我撒嬌的話，要不要再幫你泡一杯最棒的紅茶呢？'
+    },
+    {
+      jp: 'おや、ずいぶんご機嫌だね。君が笑っていると、私も不思議と知識欲が満たされる気がするよ。',
+      zh: '哎呀，你心情挺不錯的嘛。看到你笑著，我也莫名覺得求知慾被滿足了呢。'
+    }
+  ];
+  let live2dSmileCursor = 0;
+
+  function updateLive2DToggleUI() {
+    const stage = document.getElementById('stage');
+    if (stage) {
+      stage.classList.toggle('live2d-active', Boolean(live2dActive));
+    }
+    const btn = document.getElementById('live2dToggleBtn');
+    if (btn) {
+      const isOn = Boolean(live2dActive);
+      btn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+      btn.classList.toggle('is-on', isOn);
+      btn.classList.toggle('is-off', !isOn);
+      btn.title = !live2dSupported
+        ? '此裝置不支援 WebGL2（已自動維持靜態情境立繪）'
+        : isOn
+        ? '目前：Live2D 互動模式（點擊切換回靜態立繪）'
+        : '目前：靜態情境立繪（點擊開啟 Live2D 互動模式）';
+    }
+  }
+
+  function syncLive2DBackdrop(sceneKey, activeOutfit) {
+    const backdrop = document.getElementById('live2dBackdrop');
+    if (backdrop) {
+      backdrop.setAttribute('data-mood', sceneKey || 'day');
+    }
+    const art = document.getElementById('live2dBackdropArt');
+    if (art && activeOutfit && activeOutfit.image) {
+      art.style.backgroundImage = `url('${activeOutfit.image}')`;
+    }
+    if (window.EchidnaLive2D && window.EchidnaLive2D.isReady()) {
+      window.EchidnaLive2D.setSceneMood(sceneKey || 'day');
+    }
+  }
+
+  async function enableLive2DMode({ silent = false } = {}) {
+    const l2d = window.EchidnaLive2D;
+    if (!l2d || !l2d.isSupported()) {
+      live2dSupported = false;
+      live2dActive = false;
+      updateLive2DToggleUI();
+      if (!silent) showToast('此裝置不支援 WebGL2，已自動使用靜態立繪');
+      return false;
+    }
+
+    if (l2d.isReady()) {
+      live2dActive = true;
+      l2d.setEnabled(true);
+      l2d.setSceneMood(getEffectiveScene());
+      updateLive2DToggleUI();
+      if (!silent) showToast('已切換為 Live2D 互動模式');
+      return true;
+    }
+
+    if (live2dInitializing) return false;
+    live2dInitializing = true;
+    try {
+      const canvas = document.getElementById('live2dCanvas');
+      const stageEl = document.getElementById('stage');
+      l2d.setEnabled(true);
+      const ok = await l2d.init({
+        canvas,
+        stageEl,
+        onReady: () => {
+          l2d.setSceneMood(getEffectiveScene());
+        },
+        onFallback: (reason) => {
+          if (reason === 'WEBGL2_UNSUPPORTED' || reason === 'WEBGL2_INIT_FAILED') {
+            live2dSupported = false;
+          }
+          live2dActive = false;
+          updateLive2DToggleUI();
+        }
+      });
+      if (ok && live2dPreferred) {
+        live2dActive = true;
+        l2d.setEnabled(true);
+        l2d.setSceneMood(getEffectiveScene());
+        updateLive2DToggleUI();
+        if (!silent) showToast('已開啟 Live2D 互動模式');
+        return true;
+      }
+      live2dActive = false;
+      l2d.setEnabled(false);
+      updateLive2DToggleUI();
+      return false;
+    } finally {
+      live2dInitializing = false;
+    }
+  }
+
+  function disableLive2DMode({ silent = false } = {}) {
+    live2dActive = false;
+    if (window.EchidnaLive2D) {
+      window.EchidnaLive2D.setEnabled(false);
+    }
+    updateLive2DToggleUI();
+    if (!silent) showToast('已切換為靜態情境立繪');
+  }
+
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredInstallPrompt = e;
@@ -319,6 +456,8 @@
       ? window.EchidnaWardrobe.activateScene(target)
       : null;
 
+    syncLive2DBackdrop(target, activeOutfit);
+
     const statusTag = document.getElementById('statusTag');
     if (statusTag) {
       statusTag.textContent = (activeOutfit && activeOutfit.statusLabel) || STATUS_LABELS[target] || '待機中';
@@ -402,6 +541,9 @@
   function finishShockRecoveryNow() {
     const state = shockRecoveryState;
     cancelShockRecovery();
+    if (window.EchidnaLive2D) {
+      window.EchidnaLive2D.clearTemporaryExpression();
+    }
     if (!isShocked) return;
     isShocked = false;
     updateSceneVisuals(Boolean(state && state.refreshDialogueAfter));
@@ -466,16 +608,50 @@
       setTimeout(() => ripple.remove(), 600);
     }
 
-    isShocked = true;
     stage.classList.remove('shock-shake');
     void stage.offsetWidth;
     stage.classList.add('shock-shake');
 
+    // In Live2D mode, tapping Echidna's face/head triggers alternating smile & surprised reactions
+    if (live2dActive && window.EchidnaLive2D && window.EchidnaLive2D.isReady()) {
+      const reaction = window.EchidnaLive2D.reactToTap(clientX, clientY, 'auto');
+      if (reaction && reaction.expression === 'smile') {
+        isShocked = false;
+        const quote = LIVE2D_SMILE_QUOTES[live2dSmileCursor % LIVE2D_SMILE_QUOTES.length];
+        live2dSmileCursor += 1;
+        document.getElementById('jpLine').textContent = quote.jp;
+        document.getElementById('zhLine').textContent = quote.zh;
+        const counterEl = document.getElementById('lineCounter');
+        if (counterEl) counterEl.textContent = '微笑';
+        const statusTag = document.getElementById('statusTag');
+        if (statusTag) {
+          statusTag.textContent = '心情愉快';
+          statusTag.className = 'text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-400/25 text-emerald-100 font-medium';
+        }
+        window.EchidnaLive2D.triggerExpression('smile', 0, 0.72);
+        playCurrentVoice(quote.jp, {
+          onEnded: () => {
+            setTimeout(() => {
+              if (!isShocked) {
+                window.EchidnaLive2D?.clearTemporaryExpression();
+                updateSceneVisuals(false);
+              }
+            }, 900);
+          }
+        });
+        showToast('互動彩蛋：艾姬多娜露出了溫柔微笑！');
+        return;
+      }
+      // Surprised reaction with physics sway
+      window.EchidnaLive2D.triggerExpression('surprised', 0, 1.05);
+    }
+
+    isShocked = true;
     updateSceneVisuals(false);
     renderCurrentDialogue(true);
     scheduleShockRecovery({ refreshDialogueAfter: true, waitForVoice: true });
     playCurrentVoice(null, { onEnded: notifyShockVoiceEnded });
-    showToast('觸發彩蛋：大驚噴茶飛書！');
+    showToast(live2dActive ? '互動彩蛋：驚訝晃動反應！' : '觸發彩蛋：大驚噴茶飛書！');
   }
 
   // =========================================================
@@ -821,6 +997,9 @@
         window.speechSynthesis.cancel();
       } catch (_e) {}
     }
+    if (window.EchidnaLive2D) {
+      window.EchidnaLive2D.stopSpeechLipSync();
+    }
     setVoiceUI(false, resetBar ? 0 : null, false);
   }
 
@@ -1153,7 +1332,7 @@
     return { objectUrl, usedModel, cached: false };
   }
 
-  function playSingleAudioUrl(objectUrl, sessionId, chunkIndex, totalChunks) {
+  function playSingleAudioUrl(objectUrl, sessionId, chunkIndex, totalChunks, chunkText = '') {
     return new Promise((resolve, reject) => {
       if (sessionId !== voiceSessionCounter) {
         resolve({ aborted: true });
@@ -1162,6 +1341,17 @@
       const audio = new Audio(objectUrl);
       ttsAudioEl = audio;
       setVoiceUI(true, Math.max(8, Math.round((chunkIndex / totalChunks) * 100)), false);
+
+      audio.onplay = () => {
+        if (sessionId !== voiceSessionCounter || ttsAudioEl !== audio) return;
+        if (window.EchidnaLive2D && chunkText) {
+          window.EchidnaLive2D.startSpeechLipSync({
+            text: chunkText,
+            rate: 1.0,
+            audioEl: audio
+          });
+        }
+      };
 
       audio.ontimeupdate = () => {
         if (sessionId !== voiceSessionCounter || ttsAudioEl !== audio) return;
@@ -1175,16 +1365,21 @@
 
       audio.onended = () => {
         if (ttsAudioEl === audio) ttsAudioEl = null;
+        if (chunkIndex + 1 >= totalChunks && window.EchidnaLive2D) {
+          window.EchidnaLive2D.stopSpeechLipSync();
+        }
         resolve({ aborted: sessionId !== voiceSessionCounter });
       };
 
       audio.onerror = () => {
         if (ttsAudioEl === audio) ttsAudioEl = null;
+        if (window.EchidnaLive2D) window.EchidnaLive2D.stopSpeechLipSync();
         reject(new Error('Audio element playback error'));
       };
 
       audio.play().catch((err) => {
         if (ttsAudioEl === audio) ttsAudioEl = null;
+        if (window.EchidnaLive2D) window.EchidnaLive2D.stopSpeechLipSync();
         reject(err);
       });
     });
@@ -1194,6 +1389,7 @@
     if (sessionId !== voiceSessionCounter) return;
     const chunks = splitIntoSpeechChunks(text, 55);
     if (chunks.length === 0) {
+      if (window.EchidnaLive2D) window.EchidnaLive2D.stopSpeechLipSync();
       setVoiceUI(false, 100, false);
       if (typeof onEnded === 'function') onEnded();
       return;
@@ -1225,6 +1421,9 @@
         clearTimeout(voiceFallbackTimeout);
         voiceFallbackTimeout = null;
       }
+      if (window.EchidnaLive2D) {
+        window.EchidnaLive2D.stopSpeechLipSync();
+      }
       if (sessionId !== voiceSessionCounter) return;
       setVoiceUI(false, pct, false);
       if (typeof onEnded === 'function') onEnded();
@@ -1251,12 +1450,34 @@
               finishFallback(100);
               return;
             }
-            const utter = new SpeechSynthesisUtterance(chunks[idx]);
+            const chunkText = chunks[idx];
+            const utter = new SpeechSynthesisUtterance(chunkText);
             utter.lang = 'ja-JP';
             utter.rate = 0.94;
             utter.pitch = 1.12;
             if (preferredJp) utter.voice = preferredJp;
 
+            let lipStarted = false;
+            const ensureLipSyncStarted = () => {
+              if (lipStarted || sessionId !== voiceSessionCounter) return;
+              lipStarted = true;
+              if (window.EchidnaLive2D) {
+                window.EchidnaLive2D.startSpeechLipSync({
+                  text: chunkText,
+                  rate: utter.rate || 0.94,
+                  audioEl: null
+                });
+              }
+            };
+
+            utter.onstart = ensureLipSyncStarted;
+            utter.onboundary = (ev) => {
+              if (sessionId !== voiceSessionCounter) return;
+              if (!lipStarted) ensureLipSyncStarted();
+              if (window.EchidnaLive2D && ev && typeof ev.charIndex === 'number') {
+                window.EchidnaLive2D.notifySpeechBoundary(ev.charIndex);
+              }
+            };
             utter.onend = () => {
               if (sessionId !== voiceSessionCounter) return;
               speakChunkAt(idx + 1);
@@ -1265,12 +1486,22 @@
               if (sessionId !== voiceSessionCounter) return;
               finishFallback(0);
             };
+            ensureLipSyncStarted();
             window.speechSynthesis.speak(utter);
           };
           speakChunkAt(0);
           return;
         }
       } catch (_e) {}
+    }
+
+    // Even when browser lacks a JP voice pack (and is not muted), animate mouth gently with subtitle timing
+    if (!isMuted && window.EchidnaLive2D) {
+      window.EchidnaLive2D.startSpeechLipSync({
+        text,
+        rate: 0.95,
+        audioEl: null
+      });
     }
 
     voiceFallbackTimeout = setTimeout(() => {
@@ -1329,12 +1560,13 @@
           nextPromise.catch(() => {});
         }
 
-        const playRes = await playSingleAudioUrl(objectUrl, sessionId, i, chunks.length);
+        const playRes = await playSingleAudioUrl(objectUrl, sessionId, i, chunks.length, chunks[i]);
         if (playRes.aborted || controller.signal.aborted || sessionId !== voiceSessionCounter) return;
       }
 
       if (sessionId !== voiceSessionCounter) return;
       ttsAbortController = null;
+      if (window.EchidnaLive2D) window.EchidnaLive2D.stopSpeechLipSync();
       setVoiceUI(false, 100, false);
       if (onEnded) onEnded();
     } catch (err) {
@@ -2397,6 +2629,49 @@ ${calendarSummary}
     loadGreetingsData();
     fetchTaipeiWeather(false);
 
+    // Initialize Live2D WebGL2 interactive model (race-free with ES module load)
+    updateLive2DToggleUI();
+    let live2dBootstrapped = false;
+    function initEchidnaLive2DIfReady() {
+      if (live2dBootstrapped || !window.EchidnaLive2D) return;
+      live2dBootstrapped = true;
+      live2dSupported = window.EchidnaLive2D.isSupported();
+      if (!live2dSupported) {
+        live2dActive = false;
+        updateLive2DToggleUI();
+        return;
+      }
+      if (live2dPreferred) {
+        enableLive2DMode({ silent: true });
+      } else {
+        updateLive2DToggleUI();
+      }
+    }
+    initEchidnaLive2DIfReady();
+    window.addEventListener('echidna-live2d-ready', initEchidnaLive2DIfReady);
+
+    // Top-bar Live2D <-> Static Sprite toggle button
+    const live2dToggleBtn = document.getElementById('live2dToggleBtn');
+    if (live2dToggleBtn) {
+      live2dToggleBtn.addEventListener('click', () => {
+        if (live2dActive) {
+          live2dPreferred = false;
+          saveLive2DPreference(false);
+          disableLive2DMode({ silent: false });
+        } else {
+          if (!window.EchidnaLive2D || !window.EchidnaLive2D.isSupported()) {
+            live2dSupported = false;
+            updateLive2DToggleUI();
+            showToast('此裝置不支援 WebGL2，已維持靜態情境立繪');
+            return;
+          }
+          live2dPreferred = true;
+          saveLive2DPreference(true);
+          enableLive2DMode({ silent: false });
+        }
+      });
+    }
+
     // Scene pills
     document.querySelectorAll('.scene-pill').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -2405,6 +2680,9 @@ ${calendarSummary}
         sceneMode = btn.getAttribute('data-scene-mode');
         isShocked = false;
         cancelShockRecovery();
+        if (window.EchidnaLive2D) {
+          window.EchidnaLive2D.clearTemporaryExpression();
+        }
         if (activePanel && sceneMode !== 'study') closeDrawer();
         updateSceneVisuals(true);
       });

@@ -163,7 +163,9 @@ const MIME_TYPES = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
-  '.ico': 'image/x-icon'
+  '.ico': 'image/x-icon',
+  '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8'
 };
 
 function sendJson(res, statusCode, payload, extraHeaders = {}) {
@@ -238,8 +240,10 @@ function serveStaticFile(res, baseDir, relPath, cacheControl, extraHeaders = {})
 }
 
 function cacheControlForPublicPath(pathname) {
-  if (pathname.startsWith('/images/')) return 'public, max-age=604800';
-  if (pathname.startsWith('/data/')) return 'no-cache';
+  if (pathname.startsWith('/images/') || pathname.startsWith('/live2d/echidna/parts/')) {
+    return 'public, max-age=604800';
+  }
+  if (pathname.startsWith('/data/') || pathname.startsWith('/live2d/')) return 'no-cache';
   if (pathname.startsWith('/css/') || pathname.startsWith('/js/') || pathname.startsWith('/assets/')) {
     return 'no-cache';
   }

@@ -1,10 +1,12 @@
 // =========================================================
 // Echidna Assistant — Standalone Live2D WebGL2 Controller
 // Renders the 34-layer rigged Echidna model locally with:
-// - Automatic breathing, natural blinking & hair/gown physics
-// - Desktop mouse & mobile touch smooth head/eye gaze tracking
+// - Organic Idle Motion scheduler (every 5-8s, auto-yields to voice/drag)
+// - Expanded head/body turn & gaze follow (±28°/±22° head, ±15°/±10° body)
+// - 5s mobile touch gaze hold + lively hair, gothic gown & bust soft physics
+// - Graceful continuous Demo Sway mode + Smile/Surprised/Focused/Shy presets
+// - AI reply tone-aware gestures (nod / tilt / expression)
 // - Japanese AIUEO lip-sync (both Gemini TTS <audio> & speechSynthesis)
-// - Head/face tap expressions + physics shake reactions
 // - iOS Safari / PWA optimizations (DPR <= 2, background rAF pause,
 //   WebGL context loss recovery & automatic static fallback)
 // =========================================================
@@ -24,7 +26,8 @@ import {
   scaleTimeline
 } from '/live2d/engine/banana-live2d-bundle.js';
 
-const RIG_URL = '/live2d/echidna/rig.json';
+const ASSET_VERSION = '20261224c';
+const RIG_URL = `/live2d/echidna/rig.json?v=${ASSET_VERSION}`;
 const MAX_DPR = 2;
 
 // Exact Echidna render tuning from langcore-live2d-studio/src/characters/echidna/pack.json
@@ -35,16 +38,16 @@ const ECHIDNA_RENDER_CONFIG = Object.freeze({
     offsetY: 6
   },
   eyeGaze: {
-    irisX: 2.8,
-    irisUpY: 1.6,
-    irisDownY: 1.8,
-    pupilX: 3.2,
-    pupilUpY: 1.8,
-    pupilDownY: 2.0,
-    highlightMainX: 3.4,
-    highlightMainY: 2.0,
-    highlightSubX: 2.2,
-    highlightSubY: 1.4
+    irisX: 3.1,
+    irisUpY: 1.8,
+    irisDownY: 2.0,
+    pupilX: 3.5,
+    pupilUpY: 2.0,
+    pupilDownY: 2.2,
+    highlightMainX: 3.6,
+    highlightMainY: 2.2,
+    highlightSubX: 2.4,
+    highlightSubY: 1.5
   }
 });
 
@@ -58,7 +61,7 @@ for (const preset of EXPRESSION_PRESETS) {
   PRESET_MAP[preset.id] = preset.params;
 }
 
-// Gentle resting smile & custom expressive states tuned for Echidna
+// Expressive presets tuned for Echidna (delicate petite mouth & gentle jaw movement)
 const CUSTOM_EXPRESSIONS = Object.freeze({
   neutral: {
     ParamEyeLOpen: 1.0,
@@ -73,60 +76,101 @@ const CUSTOM_EXPRESSIONS = Object.freeze({
     ParamBrowLForm: 0.05,
     ParamBrowRForm: 0.05,
     ParamMouthOpenY: 0,
-    ParamMouthForm: 0.28,
+    ParamMouthForm: 0.22,
     ParamMouthFunnel: 0,
     ParamMouthPucker: 0,
     ParamMouthX: 0,
+    ParamCheekPuff: 0,
     ParamCheek: 0.24
   },
   study: {
     ...(PRESET_MAP.focused || {}),
-    ParamEyeLOpen: 0.9,
-    ParamEyeROpen: 0.9,
-    ParamEyeLSmile: 0.08,
-    ParamEyeRSmile: 0.08,
-    ParamBrowLY: -0.12,
-    ParamBrowRY: -0.12,
-    ParamBrowLAngle: -0.16,
-    ParamBrowRAngle: -0.16,
+    ParamEyeLOpen: 0.86,
+    ParamEyeROpen: 0.86,
+    ParamEyeLSmile: 0.06,
+    ParamEyeRSmile: 0.06,
+    ParamEyeStarry: 0,
+    ParamBrowLY: -0.22,
+    ParamBrowRY: -0.22,
+    ParamBrowLAngle: -0.28,
+    ParamBrowRAngle: -0.28,
+    ParamBrowLForm: -0.2,
+    ParamBrowRForm: -0.2,
     ParamMouthOpenY: 0,
-    ParamMouthForm: 0.12,
+    ParamMouthForm: 0.05,
     ParamMouthFunnel: 0,
     ParamMouthPucker: 0,
-    ParamCheek: 0.16
+    ParamMouthX: 0,
+    ParamCheekPuff: 0,
+    ParamCheek: 0.15
   },
   smile: {
     ...(PRESET_MAP.happy || {}),
-    ParamEyeLOpen: 0.88,
-    ParamEyeROpen: 0.88,
-    ParamEyeLSmile: 0.86,
-    ParamEyeRSmile: 0.86,
-    ParamEyeStarry: 0.4,
-    ParamBrowLY: 0.42,
-    ParamBrowRY: 0.42,
-    ParamMouthOpenY: 0.22,
-    ParamMouthForm: 0.95,
+    ParamEyeLOpen: 0.86,
+    ParamEyeROpen: 0.86,
+    ParamEyeLSmile: 0.88,
+    ParamEyeRSmile: 0.88,
+    ParamEyeStarry: 0.42,
+    ParamBrowLY: 0.44,
+    ParamBrowRY: 0.44,
+    ParamBrowLAngle: 0.2,
+    ParamBrowRAngle: 0.2,
+    ParamMouthOpenY: 0.12,
+    ParamMouthForm: 0.56,
+    ParamMouthFunnel: 0,
+    ParamMouthPucker: 0,
+    ParamMouthX: 0,
+    ParamCheekPuff: 0,
     ParamCheek: 0.78
   },
   surprised: {
     ...(PRESET_MAP.surprised || {}),
-    ParamEyeLOpen: 1.2,
-    ParamEyeROpen: 1.2,
+    ParamEyeLOpen: 1.22,
+    ParamEyeROpen: 1.22,
     ParamEyeLSmile: 0.12,
     ParamEyeRSmile: 0.12,
-    ParamEyeStarry: 0.85,
-    ParamBrowLY: 0.85,
-    ParamBrowRY: 0.85,
-    ParamMouthOpenY: 0.76,
-    ParamMouthForm: -0.18,
-    ParamMouthFunnel: 0.82,
-    ParamMouthPucker: 0.35,
+    ParamEyeStarry: 0.9,
+    ParamBrowLY: 0.88,
+    ParamBrowRY: 0.88,
+    ParamBrowLAngle: 0.35,
+    ParamBrowRAngle: 0.35,
+    ParamMouthOpenY: 0.38,
+    ParamMouthForm: -0.1,
+    ParamMouthFunnel: 0.42,
+    ParamMouthPucker: 0.18,
+    ParamMouthX: 0,
+    ParamCheekPuff: 0,
     ParamCheek: 0.65
+  },
+  shy: {
+    ...(PRESET_MAP.shy || {}),
+    ParamEyeLOpen: 0.88,
+    ParamEyeROpen: 0.88,
+    ParamEyeLSmile: 0.48,
+    ParamEyeRSmile: 0.48,
+    ParamEyeStarry: 0.15,
+    ParamBrowLY: 0.26,
+    ParamBrowRY: 0.26,
+    ParamBrowLAngle: 0.52,
+    ParamBrowRAngle: 0.52,
+    ParamBrowLForm: 0.38,
+    ParamBrowRForm: 0.38,
+    ParamMouthOpenY: 0.04,
+    ParamMouthForm: 0.24,
+    ParamMouthFunnel: 0.04,
+    ParamMouthPucker: 0.16,
+    ParamMouthX: -0.06,
+    ParamCheekPuff: 0.06,
+    ParamCheek: 1.0
   },
   amused: {
     ...(PRESET_MAP.amused || {}),
-    ParamMouthOpenY: 0.18,
-    ParamMouthForm: 0.88,
+    ParamMouthOpenY: 0.1,
+    ParamMouthForm: 0.5,
+    ParamMouthFunnel: 0,
+    ParamMouthPucker: 0,
+    ParamMouthX: 0.12,
+    ParamCheekPuff: 0,
     ParamCheek: 0.68
   }
 });
@@ -139,12 +183,24 @@ const MOUTH_PARAM_KEYS = [
   'ParamMouthX'
 ];
 
+const IDLE_MOTION_TYPES = [
+  'curious_tilt',
+  'look_scenery',
+  'nod_smile',
+  'deep_breath_sway'
+];
+
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
 function lerp(a, b, t) {
   return a + (b - a) * t;
+}
+
+function smoothBell(t) {
+  const c = clamp(t, 0, 1);
+  return Math.sin(c * Math.PI);
 }
 
 function detectWebGL2Support() {
@@ -177,20 +233,23 @@ class EchidnaLive2DController {
     this.stageEl = null;
     this.onFallback = null;
     this.onReady = null;
+    this.onStateChange = null;
 
     this.renderer = null;
     this.physics = null;
     this.manifest = null;
     this.physicsConfig = createDefaultPhysicsConfig({
       enabled: true,
-      hairStiffness: 1.0,
-      hairDamping: 0.9,
-      clothIntensity: 1.08,
+      hairStiffness: 0.92,
+      hairDamping: 0.78,
+      clothIntensity: 1.38,
+      bustIntensity: 0.92,
+      bustSoftness: 0.72,
       breathEnabled: true,
-      breathSpeed: 0.95,
-      breathAmp: 1.0,
+      breathSpeed: 0.96,
+      breathAmp: 1.18,
       autoBlink: true,
-      blinkInterval: 3.5,
+      blinkInterval: 3.4,
       ledPulse: false
     });
     this.renderOptions = createDefaultRenderOptions({
@@ -220,15 +279,33 @@ class EchidnaLive2DController {
     this.workingParams = createDefaultParams();
     this.tapToggleIndex = 0;
 
+    // Continuous Demo Sway mode
+    this.demoMode = false;
+    this.demoBlend = 0;
+    this.demoPhase = 0;
+
+    // Organic Idle Motion scheduler (every 5-8s)
+    this.idleMotion = {
+      active: null, // { type, dir, startSec, durationSec }
+      nextTriggerSec: 3.4,
+      lastType: '',
+      blend: 0
+    };
+
+    // One-shot reactive gestures (nod, tilt, shy_fidget, surprised_bounce)
+    this.gesture = null; // { type, dir, startSec, durationSec }
+
     // Gaze & pointer tracking state
     this.pointerClient = null;
+    this.prevPointerClient = null;
+    this.isPointerDown = false;
     this.lastPointerActiveMs = 0;
     this.lastPointerType = 'mouse';
     this.eyeSmooth = { x: 0, y: 0 };
     this.headSmooth = { x: 0, y: 0 };
 
-    // Physics impulse (head tap / shock shake)
-    this.impulse = { x: 0, y: 0, vx: 0, vy: 0, tilt: 0, decayUntilMs: 0 };
+    // Physics impulse (head tap / shock shake / rapid pointer swoosh)
+    this.impulse = { x: 0, y: 0, tilt: 0 };
 
     // Dual-mode AIUEO Lip-Sync state
     this.lipSync = {
@@ -251,7 +328,9 @@ class EchidnaLive2DController {
     // Bound event handlers
     this._onPointerMove = this._handlePointerMove.bind(this);
     this._onPointerDown = this._handlePointerDown.bind(this);
+    this._onPointerUp = this._handlePointerUp.bind(this);
     this._onPointerLeave = this._handlePointerLeave.bind(this);
+    this._onTouchMove = this._handleTouchMove.bind(this);
     this._onVisibilityChange = this._handleVisibilityChange.bind(this);
     this._onPageHide = this._handlePageHide.bind(this);
     this._onPageShow = this._handlePageShow.bind(this);
@@ -274,11 +353,16 @@ class EchidnaLive2DController {
     return this.initialized && !this.contextLost && Boolean(this.renderer && this.manifest);
   }
 
-  async init({ canvas, stageEl, onFallback, onReady } = {}) {
+  isDemoMode() {
+    return this.demoMode;
+  }
+
+  async init({ canvas, stageEl, onFallback, onReady, onStateChange } = {}) {
     if (canvas) this.canvas = canvas;
     if (stageEl) this.stageEl = stageEl;
     if (typeof onFallback === 'function') this.onFallback = onFallback;
     if (typeof onReady === 'function') this.onReady = onReady;
+    if (typeof onStateChange === 'function') this.onStateChange = onStateChange;
 
     if (this.initialized) return true;
     if (this.initializingPromise) return this.initializingPromise;
@@ -308,8 +392,8 @@ class EchidnaLive2DController {
         const manifest = await loadRigFromUrl(RIG_URL, {
           characterId: 'echidna',
           resolveAssetUrl: (src) => {
-            const filename = String(src || '').split('/').pop();
-            return filename ? `/live2d/echidna/parts/${filename}` : src;
+            const filename = String(src || '').split('?')[0].split('/').pop();
+            return filename ? `/live2d/echidna/parts/${filename}?v=${ASSET_VERSION}` : src;
           }
         });
         await this.renderer.loadRig(manifest, ECHIDNA_RENDER_CONFIG);
@@ -357,6 +441,25 @@ class EchidnaLive2DController {
     }
   }
 
+  setDemoMode(enabled) {
+    const next = Boolean(enabled);
+    if (this.demoMode === next) return this.demoMode;
+    this.demoMode = next;
+    if (this.demoMode) {
+      // Cancel pending idle motion so Demo Sway takes full smooth stage control
+      this.idleMotion.active = null;
+      this._applyImpulse(0.55);
+    } else {
+      this._scheduleNextIdle(2.5, 4.5);
+    }
+    this._emitStateChange();
+    return this.demoMode;
+  }
+
+  toggleDemoMode() {
+    return this.setDemoMode(!this.demoMode);
+  }
+
   setSceneMood(sceneKey) {
     this.sceneMood = sceneKey || 'day';
     if (sceneKey === 'study') {
@@ -369,9 +472,10 @@ class EchidnaLive2DController {
     if (this.initialized && this.enabled && !this.playing && !this.pausedByVisibility) {
       this._stepAndRender(1 / 60, performance.now() / 1000);
     }
+    this._emitStateChange();
   }
 
-  triggerExpression(expressionKey, durationMs = 2600, impulseStrength = 0) {
+  triggerExpression(expressionKey, durationMs = 3200, impulseStrength = 0) {
     if (this.tempExpressionTimer) {
       clearTimeout(this.tempExpressionTimer);
       this.tempExpressionTimer = null;
@@ -379,17 +483,20 @@ class EchidnaLive2DController {
     if (!expressionKey || expressionKey === 'neutral') {
       this.tempExpressionKey = null;
     } else {
-      this.tempExpressionKey = CUSTOM_EXPRESSIONS[expressionKey] ? expressionKey : 'smile';
+      const normalized = expressionKey === 'focused' ? 'study' : expressionKey;
+      this.tempExpressionKey = CUSTOM_EXPRESSIONS[normalized] ? normalized : 'smile';
       if (durationMs > 0) {
         this.tempExpressionTimer = setTimeout(() => {
           this.tempExpressionKey = null;
           this.tempExpressionTimer = null;
+          this._emitStateChange();
         }, durationMs);
       }
     }
     if (impulseStrength > 0) {
       this._applyImpulse(impulseStrength);
     }
+    this._emitStateChange();
   }
 
   clearTemporaryExpression() {
@@ -398,6 +505,57 @@ class EchidnaLive2DController {
       this.tempExpressionTimer = null;
     }
     this.tempExpressionKey = null;
+    this._emitStateChange();
+  }
+
+  playGesture(type = 'nod', durationSec = 2.0) {
+    if (!this.initialized) return;
+    const dir = Math.random() < 0.5 ? -1 : 1;
+    this.gesture = {
+      type,
+      dir,
+      startSec: this.elapsedSec,
+      durationSec: clamp(durationSec, 0.8, 4.5)
+    };
+    if (type === 'surprised_bounce') {
+      this._applyImpulse(1.0);
+    } else if (type === 'tilt' || type === 'shy_fidget') {
+      this._applyImpulse(0.42);
+    }
+  }
+
+  /**
+   * Automatically react to a finished Gemini reply with tone-matched expression & gesture.
+   */
+  reactToAiReply({ mood = 'auto', jp = '', zh = '' } = {}) {
+    if (!this.initialized || !this.enabled) return null;
+    const combined = `${jp || ''} ${zh || ''}`;
+
+    if (mood === 'shock' || /きゃ|えっ！？|まさか|驚|大驚|嚇|灑出來/i.test(combined)) {
+      this.triggerExpression('surprised', 4200, 0.95);
+      this.playGesture('surprised_bounce', 1.8);
+      return 'surprised';
+    }
+    if (/照れ|恥ずかし|赤面|害羞|臉紅|可愛|誇|撒嬌|喜歡|心動/i.test(combined)) {
+      this.triggerExpression('shy', 4600, 0.45);
+      this.playGesture('shy_fidget', 2.4);
+      return 'shy';
+    }
+    if (mood === 'study' || /書斎|書房|行程|行事曆|看板|任務|進度|確認|分析|資料|整理/i.test(combined)) {
+      this.triggerExpression('study', 4200, 0.25);
+      this.playGesture('nod', 1.9);
+      return 'study';
+    }
+    if (/嬉しい|楽しい|ありがとう|ふふ|おはよう|お疲れ|微笑|太好|開心|加油|紅茶|喝茶|早安|晚安/i.test(combined)) {
+      this.triggerExpression('smile', 4400, 0.35);
+      this.playGesture('nod', 2.0);
+      return 'smile';
+    }
+    // Default natural conversational reaction: curious head tilt or soft nod
+    const gestureType = Math.random() < 0.5 ? 'tilt' : 'nod';
+    this.triggerExpression('smile', 3000, 0.22);
+    this.playGesture(gestureType, 2.1);
+    return gestureType;
   }
 
   hitTestHead(clientX, clientY) {
@@ -422,7 +580,6 @@ class EchidnaLive2DController {
       ? this.hitTestHead(clientX, clientY)
       : true;
 
-    // Look directly toward the tap briefly
     if (Number.isFinite(clientX) && Number.isFinite(clientY)) {
       this.pointerClient = { x: clientX, y: clientY };
       this.lastPointerActiveMs = performance.now();
@@ -433,19 +590,20 @@ class EchidnaLive2DController {
     let strength;
     if (mode === 'shock') {
       expr = 'surprised';
-      strength = 1.05;
-      // Duration controlled by shock recovery / setSceneMood
+      strength = 1.15;
       this.triggerExpression('surprised', 0, strength);
+      this.playGesture('surprised_bounce', 1.6);
     } else if (mode === 'smile') {
       expr = 'smile';
-      strength = 0.6;
-      this.triggerExpression('smile', 2800, strength);
+      strength = 0.7;
+      this.triggerExpression('smile', 3200, strength);
+      this.playGesture('nod', 1.8);
     } else {
-      // Alternate naturally between surprised and warm smile on head taps
       expr = this.tapToggleIndex % 2 === 0 ? 'surprised' : 'smile';
       this.tapToggleIndex += 1;
-      strength = expr === 'surprised' ? 0.95 : 0.65;
-      this.triggerExpression(expr, 3200, strength);
+      strength = expr === 'surprised' ? 1.1 : 0.72;
+      this.triggerExpression(expr, 3400, strength);
+      this.playGesture(expr === 'surprised' ? 'surprised_bounce' : 'nod', 1.8);
     }
 
     return { expression: expr, isHeadHit };
@@ -475,6 +633,12 @@ class EchidnaLive2DController {
     this.lipSync.durationScaled = false;
     this.lipSync.startPerfMs = performance.now();
     this.lipSync.charOffsetMs = 0;
+
+    // Yield idle motion cleanly while speaking
+    if (this.idleMotion.active) {
+      this.idleMotion.active = null;
+      this._scheduleNextIdle(5.0, 8.0);
+    }
   }
 
   notifySpeechBoundary(charIndex) {
@@ -484,16 +648,19 @@ class EchidnaLive2DController {
     if (!seg) return;
     const elapsed = performance.now() - this.lipSync.startPerfMs;
     const targetOffset = seg.startMs - elapsed;
-    // Blend correction gently so lips stay aligned without snapping abruptly
     this.lipSync.charOffsetMs = lerp(this.lipSync.charOffsetMs, targetOffset, 0.65);
   }
 
   stopSpeechLipSync() {
+    const wasActive = this.lipSync.active;
     this.lipSync.active = false;
     this.lipSync.audioEl = null;
     this.lipSync.timeline = null;
     this.lipSync.durationScaled = false;
     this.lipSync.charOffsetMs = 0;
+    if (wasActive && !this.demoMode) {
+      this._scheduleNextIdle(3.8, 6.2);
+    }
   }
 
   getDebugStats() {
@@ -507,6 +674,9 @@ class EchidnaLive2DController {
       playing: this.playing,
       pausedByVisibility: this.pausedByVisibility,
       contextLost: this.contextLost,
+      demoMode: this.demoMode,
+      idleMotion: this.idleMotion.active ? this.idleMotion.active.type : null,
+      gesture: this.gesture ? this.gesture.type : null,
       rawDpr,
       maxDpr: MAX_DPR,
       effectiveDpr,
@@ -519,18 +689,34 @@ class EchidnaLive2DController {
       sceneMood: this.sceneMood,
       expression: this.tempExpressionKey || this.baseExpressionKey,
       lipSyncActive: this.lipSync.active,
+      hasBustConfig: Boolean(this.manifest && this.manifest.bust),
       facePoint: this.renderer && typeof this.renderer.faceClientPoint === 'function'
         ? this.renderer.faceClientPoint()
         : null
     };
   }
 
-  _applyImpulse(strength = 0.85) {
-    const dir = Math.random() < 0.5 ? -1 : 1;
-    this.impulse.x = clamp(dir * strength, -1.2, 1.2);
-    this.impulse.y = clamp(-0.55 * strength, -1.0, 1.0);
-    this.impulse.tilt = dir * 5.2 * strength;
-    this.impulse.decayUntilMs = performance.now() + 520;
+  _emitStateChange() {
+    if (typeof this.onStateChange === 'function') {
+      try {
+        this.onStateChange({
+          demoMode: this.demoMode,
+          expression: this.tempExpressionKey || this.baseExpressionKey
+        });
+      } catch (_e) {}
+    }
+  }
+
+  _scheduleNextIdle(minDelay = 5.0, maxDelay = 8.0) {
+    const delay = minDelay + Math.random() * Math.max(0.5, maxDelay - minDelay);
+    this.idleMotion.nextTriggerSec = this.elapsedSec + delay;
+  }
+
+  _applyImpulse(strength = 0.85, forcedDir = 0) {
+    const dir = forcedDir !== 0 ? Math.sign(forcedDir) : (Math.random() < 0.5 ? -1 : 1);
+    this.impulse.x = clamp(this.impulse.x + dir * strength, -1.35, 1.35);
+    this.impulse.y = clamp(this.impulse.y - 0.55 * strength, -1.1, 1.1);
+    this.impulse.tilt = clamp(this.impulse.tilt + dir * 5.6 * strength, -10, 10);
   }
 
   _updateFraming() {
@@ -538,12 +724,10 @@ class EchidnaLive2DController {
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
 
-    const modelAspect = this.manifest.canvasWidth / this.manifest.canvasHeight; // 0.75
+    const modelAspect = this.manifest.canvasWidth / this.manifest.canvasHeight;
     const viewAspect = rect.width / rect.height;
     const sy = viewAspect > modelAspect ? 1 : viewAspect / modelAspect;
 
-    // Keep sy * zoom ~ 1.00 across 9:19.5 iPhones, 9:16 mobile, and desktop stages
-    // so Echidna's face & upper body sit cleanly between top header and bottom dialogue box.
     const zoom = clamp(1.0 / Math.max(sy, 0.52), 1.24, 1.66);
     this.renderOptions.zoom = zoom;
     this.renderOptions.panX = 0;
@@ -567,7 +751,10 @@ class EchidnaLive2DController {
 
     window.addEventListener('pointermove', this._onPointerMove, { passive: true });
     window.addEventListener('pointerdown', this._onPointerDown, { passive: true });
+    window.addEventListener('pointerup', this._onPointerUp, { passive: true });
+    window.addEventListener('pointercancel', this._onPointerUp, { passive: true });
     window.addEventListener('pointerleave', this._onPointerLeave, { passive: true });
+    window.addEventListener('touchmove', this._onTouchMove, { passive: true });
     window.addEventListener('resize', this._onResize, { passive: true });
     document.addEventListener('visibilitychange', this._onVisibilityChange);
     window.addEventListener('pagehide', this._onPageHide);
@@ -583,22 +770,50 @@ class EchidnaLive2DController {
     }
   }
 
+  _recordPointerPoint(clientX, clientY, pointerType) {
+    const now = performance.now();
+    if (this.prevPointerClient && now - this.lastPointerActiveMs < 120) {
+      const vx = clientX - this.prevPointerClient.x;
+      if (Math.abs(vx) > 8) {
+        // Subtle drag velocity impulse for silky responsive hair & skirt sway
+        this.impulse.x = clamp(this.impulse.x + clamp(vx / 140, -0.32, 0.32), -1.1, 1.1);
+      }
+    }
+    this.prevPointerClient = { x: clientX, y: clientY };
+    this.pointerClient = { x: clientX, y: clientY };
+    this.lastPointerActiveMs = now;
+    this.lastPointerType = pointerType || 'mouse';
+  }
+
   _handlePointerMove(e) {
     if (!this.enabled || !this.playing) return;
-    this.pointerClient = { x: e.clientX, y: e.clientY };
-    this.lastPointerActiveMs = performance.now();
-    this.lastPointerType = e.pointerType || 'mouse';
+    this._recordPointerPoint(e.clientX, e.clientY, e.pointerType || 'mouse');
   }
 
   _handlePointerDown(e) {
     if (!this.enabled || !this.playing) return;
-    this.pointerClient = { x: e.clientX, y: e.clientY };
-    this.lastPointerActiveMs = performance.now();
-    this.lastPointerType = e.pointerType || 'touch';
+    this.isPointerDown = true;
+    this._recordPointerPoint(e.clientX, e.clientY, e.pointerType || 'touch');
+  }
+
+  _handlePointerUp() {
+    this.isPointerDown = false;
+  }
+
+  _handleTouchMove(e) {
+    if (!this.enabled || !this.playing) return;
+    const touch = e.touches && e.touches[0];
+    if (!touch) return;
+    this.isPointerDown = true;
+    this._recordPointerPoint(touch.clientX, touch.clientY, 'touch');
   }
 
   _handlePointerLeave() {
-    this.pointerClient = null;
+    this.isPointerDown = false;
+    if (this.lastPointerType !== 'touch') {
+      this.pointerClient = null;
+      this.prevPointerClient = null;
+    }
   }
 
   _handleResize() {
@@ -693,15 +908,15 @@ class EchidnaLive2DController {
   }
 
   _computeGazeTargets(nowMs) {
-    // On touch devices, gently return gaze to center after 3.2s of inactivity
-    const idleTimeout = this.lastPointerType === 'touch' ? 3200 : 8000;
-    if (!this.pointerClient || nowMs - this.lastPointerActiveMs > idleTimeout) {
-      return { eyeX: 0, eyeY: 0, headX: 0, headY: 0 };
+    // Extended 5-second touch gaze hold before gently returning to center
+    const idleTimeout = this.lastPointerType === 'touch' ? 5000 : 8500;
+    if (!this.pointerClient || (!this.isPointerDown && nowMs - this.lastPointerActiveMs > idleTimeout)) {
+      return { eyeX: 0, eyeY: 0, headX: 0, headY: 0, active: false };
     }
 
     const rect = this.canvas ? this.canvas.getBoundingClientRect() : null;
     if (!rect || rect.width <= 0 || rect.height <= 0) {
-      return { eyeX: 0, eyeY: 0, headX: 0, headY: 0 };
+      return { eyeX: 0, eyeY: 0, headX: 0, headY: 0, active: false };
     }
 
     const facePt = typeof this.renderer.faceClientPoint === 'function'
@@ -709,18 +924,186 @@ class EchidnaLive2DController {
       : null;
     const anchorX = facePt ? facePt.x : rect.left + rect.width * 0.5;
     const anchorY = facePt ? facePt.y : rect.top + rect.height * 0.34;
-    const radiusX = Math.max(120, rect.width * 0.52);
-    const radiusY = Math.max(140, rect.height * 0.36);
+    const radiusX = Math.max(105, rect.width * 0.44);
+    const radiusY = Math.max(125, rect.height * 0.32);
 
     const dx = this.pointerClient.x - anchorX;
     const dy = -(this.pointerClient.y - anchorY);
 
     return {
-      eyeX: Math.tanh((dx / radiusX) * 1.25) || 0,
-      eyeY: Math.tanh((dy / radiusY) * 1.15) || 0,
-      headX: Math.tanh((dx / (radiusX * 1.45)) * 1.05) || 0,
-      headY: Math.tanh((dy / (radiusY * 1.45)) * 0.95) || 0
+      eyeX: Math.tanh((dx / radiusX) * 1.38) || 0,
+      eyeY: Math.tanh((dy / radiusY) * 1.28) || 0,
+      headX: Math.tanh((dx / (radiusX * 1.22)) * 1.24) || 0,
+      headY: Math.tanh((dy / (radiusY * 1.22)) * 1.14) || 0,
+      active: true
     };
+  }
+
+  _stepIdleMotion(dt, nowMs, working) {
+    const im = this.idleMotion;
+    const userBusy =
+      this.isPointerDown ||
+      this.lipSync.active ||
+      this.demoMode ||
+      Boolean(this.gesture) ||
+      (this.pointerClient && nowMs - this.lastPointerActiveMs < 1800);
+
+    if (userBusy) {
+      // Smoothly yield to voice playback, Demo Sway, or active pointer interaction
+      im.blend = lerp(im.blend, 0, 1 - Math.exp(-9.0 * dt));
+      if (im.active && im.blend < 0.04) {
+        im.active = null;
+        this._scheduleNextIdle(5.0, 8.0);
+      }
+      return;
+    }
+
+    // Trigger a new organic idle motion every 5-8 seconds
+    if (!im.active && this.elapsedSec >= im.nextTriggerSec) {
+      const pool = IDLE_MOTION_TYPES.filter((t) => t !== im.lastType);
+      const chosen = pool[Math.floor(Math.random() * pool.length)] || IDLE_MOTION_TYPES[0];
+      const durations = {
+        curious_tilt: 3.1,
+        look_scenery: 4.1,
+        nod_smile: 2.8,
+        deep_breath_sway: 3.6
+      };
+      im.active = {
+        type: chosen,
+        dir: Math.random() < 0.5 ? -1 : 1,
+        startSec: this.elapsedSec,
+        durationSec: durations[chosen] || 3.2
+      };
+      im.lastType = chosen;
+    }
+
+    if (!im.active) {
+      im.blend = lerp(im.blend, 0, 1 - Math.exp(-6.0 * dt));
+      return;
+    }
+
+    const elapsed = this.elapsedSec - im.active.startSec;
+    const progress = elapsed / im.active.durationSec;
+    if (progress >= 1) {
+      im.active = null;
+      this._scheduleNextIdle(5.0, 8.0);
+      return;
+    }
+
+    im.blend = lerp(im.blend, 1, 1 - Math.exp(-6.5 * dt));
+    const env = smoothBell(progress) * im.blend;
+    const d = im.active.dir;
+
+    if (im.active.type === 'curious_tilt') {
+      // Curious head tilt + soft lean + playful eye glance
+      working.ParamAngleZ += d * 12.5 * env;
+      working.ParamAngleX += d * 11.0 * env;
+      working.ParamAngleY += 4.5 * env;
+      working.ParamBodyAngleZ += d * 5.2 * env;
+      working.ParamBodyAngleX += d * 5.5 * env;
+      working.ParamEyeBallX += d * 0.42 * env;
+      working.ParamEyeBallY += 0.22 * env;
+      working.ParamBrowLY += 0.24 * env;
+      working.ParamBrowRY += 0.24 * env;
+      working.ParamArmL += -d * 0.14 * env;
+      working.ParamArmR += d * 0.14 * env;
+    } else if (im.active.type === 'look_scenery') {
+      // Graceful left-to-right scenery look that drives hair & gothic skirt sway
+      const sweep = Math.sin(progress * Math.PI * 2) * env;
+      const lift = smoothBell(progress) * im.blend;
+      working.ParamAngleX += d * 17.5 * sweep;
+      working.ParamAngleY += 5.5 * lift;
+      working.ParamAngleZ += -d * 6.5 * sweep;
+      working.ParamBodyAngleX += d * 8.5 * sweep;
+      working.ParamBodyAngleZ += -d * 4.8 * sweep;
+      working.ParamEyeBallX += d * 0.72 * sweep;
+      working.ParamEyeBallY += 0.18 * lift;
+      working.ParamArmL += -d * 0.16 * sweep;
+      working.ParamArmR += d * 0.16 * sweep;
+    } else if (im.active.type === 'nod_smile') {
+      // Two gentle affectionate nods with warm smile
+      const nodWave = -Math.sin(progress * Math.PI * 2.5) * env;
+      working.ParamAngleY += nodWave * 11.0 - 2.0 * env;
+      working.ParamAngleZ += d * 4.2 * env;
+      working.ParamBodyAngleY += nodWave * 3.2;
+      working.ParamEyeLSmile = clamp(working.ParamEyeLSmile + 0.52 * env, 0, 1);
+      working.ParamEyeRSmile = clamp(working.ParamEyeRSmile + 0.52 * env, 0, 1);
+      working.ParamMouthForm = clamp(working.ParamMouthForm + 0.42 * env, -1, 1);
+      working.ParamCheek = clamp(working.ParamCheek + 0.24 * env, 0, 1);
+    } else if (im.active.type === 'deep_breath_sway') {
+      // Deeper calm breath accompanied by flowing torso & hair/skirt rhythm
+      const sway = Math.sin(progress * Math.PI * 1.5) * env;
+      working.ParamAngleY += 6.5 * env - 3.0 * Math.sin(progress * Math.PI * 2) * env;
+      working.ParamAngleX += d * 8.0 * sway;
+      working.ParamAngleZ += d * 6.5 * sway;
+      working.ParamBodyAngleX += d * 7.2 * sway;
+      working.ParamBodyAngleY += 4.5 * env;
+      working.ParamBodyAngleZ += d * 5.6 * sway;
+      working.ParamArmL += -0.18 * env;
+      working.ParamArmR += 0.18 * env;
+    }
+  }
+
+  _stepDemoSway(dt, working) {
+    const target = this.demoMode ? 1 : 0;
+    this.demoBlend = lerp(this.demoBlend, target, 1 - Math.exp(-4.5 * dt));
+    if (this.demoBlend < 0.004) return;
+
+    this.demoPhase += dt;
+    const t = this.demoPhase;
+    const b = this.demoBlend;
+
+    // Graceful continuous figure-8 dance-like sway driving full hair & gothic skirt physics
+    const swayPrimary = Math.sin(t * 1.45);
+    const swayDouble = Math.sin(t * 2.9 + 0.5);
+    const swayCos = Math.cos(t * 1.45);
+
+    working.ParamAngleX += swayPrimary * 21.0 * b;
+    working.ParamAngleY += swayDouble * 7.5 * b;
+    working.ParamAngleZ += -swayPrimary * 10.5 * b;
+    working.ParamBodyAngleX += swayPrimary * 13.0 * b;
+    working.ParamBodyAngleY += swayDouble * 3.8 * b;
+    working.ParamBodyAngleZ += -swayPrimary * 8.2 * b;
+    working.ParamEyeBallX += swayCos * 0.45 * b;
+    working.ParamEyeBallY += swayDouble * 0.18 * b;
+    working.ParamArmL += (-swayPrimary * 0.24 + swayDouble * 0.08) * b;
+    working.ParamArmR += (swayPrimary * 0.24 + swayDouble * 0.08) * b;
+  }
+
+  _stepGesture(working) {
+    if (!this.gesture) return;
+    const elapsed = this.elapsedSec - this.gesture.startSec;
+    const progress = elapsed / this.gesture.durationSec;
+    if (progress >= 1) {
+      this.gesture = null;
+      return;
+    }
+    const env = smoothBell(progress);
+    const d = this.gesture.dir;
+
+    if (this.gesture.type === 'nod') {
+      const nod = -Math.sin(progress * Math.PI * 2.4) * env;
+      working.ParamAngleY += nod * 12.0;
+      working.ParamBodyAngleY += nod * 3.5;
+      working.ParamAngleZ += d * 3.5 * env;
+    } else if (this.gesture.type === 'tilt') {
+      working.ParamAngleZ += d * 13.5 * env;
+      working.ParamAngleX += d * 9.5 * env;
+      working.ParamBodyAngleZ += d * 5.0 * env;
+    } else if (this.gesture.type === 'shy_fidget') {
+      const wiggle = Math.sin(progress * Math.PI * 2) * env;
+      working.ParamAngleZ += d * 10.0 * env;
+      working.ParamAngleY += -7.5 * env;
+      working.ParamAngleX += d * 11.0 * wiggle;
+      working.ParamBodyAngleZ += d * 6.0 * wiggle;
+      working.ParamEyeBallX += -d * 0.45 * env;
+      working.ParamEyeBallY += -0.25 * env;
+    } else if (this.gesture.type === 'surprised_bounce') {
+      const jolt = Math.sin(progress * Math.PI * 3) * (1 - progress);
+      working.ParamAngleY += 9.5 * env;
+      working.ParamAngleZ += d * 8.0 * jolt;
+      working.ParamBodyAngleY += 5.5 * env;
+    }
   }
 
   _stepLipSync(dt, nowMs, working) {
@@ -753,16 +1136,26 @@ class EchidnaLive2DController {
         visemeId = seg.viseme || 'REST';
         if (visemeId !== 'REST' && seg.durMs > 20) {
           const localRatio = clamp((playbackMs - seg.startMs) / seg.durMs, 0, 1);
-          // Natural syllable opening arc so repeated vowels visibly articulate
           envelope = 0.58 + 0.42 * Math.sin(localRatio * Math.PI);
         }
       }
 
       const vowelParams = VOWEL_MAP[visemeId] || VOWEL_MAP.REST || {};
-      const mAlpha = 1 - Math.exp(-26 * dt);
+      const mAlpha = 1 - Math.exp(-22 * dt);
       for (const key of MOUTH_PARAM_KEYS) {
         const rawTarget = typeof vowelParams[key] === 'number' ? vowelParams[key] : 0;
-        const scaled = key === 'ParamMouthOpenY' ? rawTarget * envelope : rawTarget;
+        let scaled = rawTarget;
+        if (key === 'ParamMouthOpenY') {
+          scaled = rawTarget * envelope * 0.48;
+        } else if (key === 'ParamMouthFunnel') {
+          scaled = rawTarget * 0.44;
+        } else if (key === 'ParamMouthPucker') {
+          scaled = rawTarget * 0.38;
+        } else if (key === 'ParamMouthForm') {
+          scaled = clamp(rawTarget * 0.55 + 0.12, -0.25, 0.52);
+        } else if (key === 'ParamMouthX') {
+          scaled = clamp(rawTarget * 0.35, -0.2, 0.2);
+        }
         ls.mouthCurrent[key] = lerp(ls.mouthCurrent[key] || 0, scaled, mAlpha);
       }
     } else if (ls.weight > 0.002) {
@@ -793,33 +1186,7 @@ class EchidnaLive2DController {
       working[key] = base[key];
     }
 
-    // 1. Subtle idle organic motion (breathing body sway + gentle head micro-drift)
-    const idleAngleZ = Math.sin(this.elapsedSec * 0.68) * 1.45;
-    const idleAngleX = Math.sin(this.elapsedSec * 0.42 + 0.7) * 1.8;
-    const idleBodyX = Math.sin(this.elapsedSec * 0.52) * 1.1;
-    working.ParamAngleX += idleAngleX;
-    working.ParamAngleZ += idleAngleZ;
-    working.ParamBodyAngleX += idleBodyX;
-
-    // 2. Smooth gaze & head tracking
-    const targets = this._computeGazeTargets(nowMs);
-    const eyeAlpha = 1 - Math.exp(-14.5 * dt);
-    const headAlpha = 1 - Math.exp(-6.2 * dt);
-    this.eyeSmooth.x = lerp(this.eyeSmooth.x, targets.eyeX, eyeAlpha);
-    this.eyeSmooth.y = lerp(this.eyeSmooth.y, targets.eyeY, eyeAlpha);
-    this.headSmooth.x = lerp(this.headSmooth.x, targets.headX, headAlpha);
-    this.headSmooth.y = lerp(this.headSmooth.y, targets.headY, headAlpha);
-
-    working.ParamEyeBallX = clamp(this.eyeSmooth.x * 0.94, -1, 1);
-    working.ParamEyeBallY = clamp(this.eyeSmooth.y * 0.88, -1, 1);
-    working.ParamAngleX = clamp(working.ParamAngleX + this.headSmooth.x * 20, -30, 30);
-    working.ParamAngleY = clamp(working.ParamAngleY + this.headSmooth.y * 14, -30, 30);
-    working.ParamAngleZ = clamp(working.ParamAngleZ + this.headSmooth.x * -5.8, -30, 30);
-    working.ParamBodyAngleX = clamp(working.ParamBodyAngleX + this.headSmooth.x * 7.5, -15, 15);
-    working.ParamBodyAngleY = clamp(working.ParamBodyAngleY + this.headSmooth.y * 3.5, -10, 10);
-    working.ParamBodyAngleZ = clamp(working.ParamBodyAngleZ + this.headSmooth.x * -4.0, -12, 12);
-
-    // 3. Expression smooth blending
+    // 1. Expression smooth blending first (so idle/gestures can layer delicately on top)
     const activeExprKey = this.tempExpressionKey || this.baseExpressionKey || 'neutral';
     const targetExpr = CUSTOM_EXPRESSIONS[activeExprKey] || CUSTOM_EXPRESSIONS.neutral;
     const exprAlpha = 1 - Math.exp(-9.5 * dt);
@@ -833,11 +1200,46 @@ class EchidnaLive2DController {
       working[key] = next;
     }
 
-    // 4. Tap/shock physics impulse decay
+    // 2. Baseline living micro-sway (breathing rhythm + subtle organic flow)
+    const idleAngleZ = Math.sin(this.elapsedSec * 0.78) * 2.4;
+    const idleAngleX = Math.sin(this.elapsedSec * 0.48 + 0.7) * 2.9;
+    const idleBodyX = Math.sin(this.elapsedSec * 0.58) * 2.0;
+    const idleBodyZ = Math.sin(this.elapsedSec * 0.78 + 0.35) * 1.45;
+    working.ParamAngleX += idleAngleX;
+    working.ParamAngleZ += idleAngleZ;
+    working.ParamBodyAngleX += idleBodyX;
+    working.ParamBodyAngleZ += idleBodyZ;
+
+    // 3. Expanded pointer & touch drag gaze follow (±28° X, ±22° Y, ±15° BodyX, ±10° BodyZ)
+    const targets = this._computeGazeTargets(nowMs);
+    const eyeAlpha = 1 - Math.exp(-15.5 * dt);
+    const headAlpha = 1 - Math.exp(-7.2 * dt);
+    this.eyeSmooth.x = lerp(this.eyeSmooth.x, targets.eyeX, eyeAlpha);
+    this.eyeSmooth.y = lerp(this.eyeSmooth.y, targets.eyeY, eyeAlpha);
+    this.headSmooth.x = lerp(this.headSmooth.x, targets.headX, headAlpha);
+    this.headSmooth.y = lerp(this.headSmooth.y, targets.headY, headAlpha);
+
+    working.ParamEyeBallX = clamp(this.eyeSmooth.x * 0.96, -1, 1);
+    working.ParamEyeBallY = clamp(this.eyeSmooth.y * 0.92, -1, 1);
+    working.ParamAngleX += this.headSmooth.x * 28.0;
+    working.ParamAngleY += this.headSmooth.y * 22.0;
+    working.ParamAngleZ += -this.headSmooth.x * 9.5;
+    working.ParamBodyAngleX += this.headSmooth.x * 15.0;
+    working.ParamBodyAngleY += this.headSmooth.y * 5.8;
+    working.ParamBodyAngleZ += -this.headSmooth.x * 10.0;
+    working.ParamArmL += -this.headSmooth.x * 0.22 + this.headSmooth.y * 0.1;
+    working.ParamArmR += this.headSmooth.x * 0.22 + this.headSmooth.y * 0.1;
+
+    // 4. Scheduled Idle Motions (5-8s, auto-yields to voice/drag/Demo) + Demo Sway + Gestures
+    this._stepIdleMotion(dt, nowMs, working);
+    this._stepDemoSway(dt, working);
+    this._stepGesture(working);
+
+    // 5. Tap/shock/swipe physics impulse decay
     let externalForce = undefined;
     if (Math.abs(this.impulse.x) > 0.004 || Math.abs(this.impulse.y) > 0.004 || Math.abs(this.impulse.tilt) > 0.02) {
-      const decay = Math.exp(-6.5 * dt);
-      working.ParamAngleZ = clamp(working.ParamAngleZ + this.impulse.tilt, -30, 30);
+      const decay = Math.exp(-5.8 * dt);
+      working.ParamAngleZ += this.impulse.tilt;
       externalForce = {
         gravityX: 0,
         gravityY: 0,
@@ -849,10 +1251,30 @@ class EchidnaLive2DController {
       this.impulse.tilt *= decay;
     }
 
-    // 5. AIUEO Lip-Sync overrides mouth parameters cleanly while speaking
+    // Clamp final pose channels within safe Live2D rig limits
+    working.ParamAngleX = clamp(working.ParamAngleX, -30, 30);
+    working.ParamAngleY = clamp(working.ParamAngleY, -30, 30);
+    working.ParamAngleZ = clamp(working.ParamAngleZ, -30, 30);
+    working.ParamBodyAngleX = clamp(working.ParamBodyAngleX, -15, 15);
+    working.ParamBodyAngleY = clamp(working.ParamBodyAngleY, -10, 10);
+    working.ParamBodyAngleZ = clamp(working.ParamBodyAngleZ, -12, 12);
+    working.ParamEyeBallX = clamp(working.ParamEyeBallX, -1, 1);
+    working.ParamEyeBallY = clamp(working.ParamEyeBallY, -1, 1);
+    working.ParamArmL = clamp(working.ParamArmL, -1, 1);
+    working.ParamArmR = clamp(working.ParamArmR, -1, 1);
+
+    // 6. AIUEO Lip-Sync overrides mouth parameters cleanly while speaking
     this._stepLipSync(dt, nowMs, working);
 
-    // 6. Physics step (breathing, natural blinking, hair & 2-tier gothic dress pendulums)
+    // Hard safety clamps on mouth & jaw-driving channels to prevent any lip/chin clipping or tearing
+    working.ParamMouthOpenY = clamp(working.ParamMouthOpenY, 0, 0.5);
+    working.ParamMouthFunnel = clamp(working.ParamMouthFunnel, 0, 0.45);
+    working.ParamMouthPucker = clamp(working.ParamMouthPucker, 0, 0.38);
+    working.ParamMouthForm = clamp(working.ParamMouthForm, -0.28, 0.62);
+    working.ParamMouthX = clamp(working.ParamMouthX, -0.2, 0.2);
+    working.ParamCheekPuff = clamp(working.ParamCheekPuff, 0, 0.12);
+
+    // 7. Physics step (breathing, natural blinking, lively hair, 2-tier gothic dress & bust)
     const solved = this.physics.update(
       dt,
       working,
@@ -861,7 +1283,7 @@ class EchidnaLive2DController {
       externalForce
     );
 
-    // 7. Render with strict DPR <= 2 buffer sizing
+    // 8. Render with strict DPR <= 2 buffer sizing
     const sizeOverride = this._getDprCappedSizeOverride();
     this.renderer.render(
       solved,

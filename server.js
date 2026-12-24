@@ -162,6 +162,8 @@ const MIME_TYPES = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
   '.txt': 'text/plain; charset=utf-8',
@@ -203,7 +205,7 @@ function readJsonBody(req) {
   });
 }
 
-function serveStaticFile(res, baseDir, relPath, cacheControl, extraHeaders = {}) {
+function serveStaticFile(req, res, baseDir, relPath, cacheControl, extraHeaders = {}) {
   let decoded;
   try {
     decoded = decodeURIComponent(relPath);
@@ -229,12 +231,61 @@ function serveStaticFile(res, baseDir, relPath, cacheControl, extraHeaders = {})
     }
     const ext = path.extname(fullPath).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+    const fileSize = stats.size;
+    const isHead = req.method === 'HEAD';
+    const rangeHeader = req.headers && typeof req.headers.range === 'string' ? req.headers.range : '';
+
+    if (rangeHeader && fileSize > 0) {
+      const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
+      if (!match) {
+        res.writeHead(416, { 'Content-Range': `bytes */${fileSize}` });
+        res.end();
+        return;
+      }
+      let start;
+      let end;
+      if (match[1] === '' && match[2] !== '') {
+        // Suffix byte range: bytes=-N
+        const suffixLen = Number(match[2]);
+        start = Math.max(0, fileSize - suffixLen);
+        end = fileSize - 1;
+      } else {
+        start = match[1] === '' ? 0 : Number(match[1]);
+        end = match[2] === '' ? fileSize - 1 : Math.min(Number(match[2]), fileSize - 1);
+      }
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start > end || start >= fileSize) {
+        res.writeHead(416, { 'Content-Range': `bytes */${fileSize}` });
+        res.end();
+        return;
+      }
+      const chunkSize = end - start + 1;
+      res.writeHead(206, {
+        'Content-Type': contentType,
+        'Content-Length': chunkSize,
+        'Content-Range': `bytes ${start}-${end}/${fileSize}`,
+        'Accept-Ranges': 'bytes',
+        'Cache-Control': cacheControl,
+        ...extraHeaders
+      });
+      if (isHead) {
+        res.end();
+        return;
+      }
+      fs.createReadStream(fullPath, { start, end }).pipe(res);
+      return;
+    }
+
     res.writeHead(200, {
       'Content-Type': contentType,
-      'Content-Length': stats.size,
+      'Content-Length': fileSize,
+      'Accept-Ranges': 'bytes',
       'Cache-Control': cacheControl,
       ...extraHeaders
     });
+    if (isHead) {
+      res.end();
+      return;
+    }
     fs.createReadStream(fullPath).pipe(res);
   });
 }
@@ -705,26 +756,27 @@ const server = http.createServer(async (req, res) => {
   }
 
   // Root PWA & HTML endpoints
-  if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
-    return serveStaticFile(res, ROOT_DIR, 'index.html', 'no-cache');
+  const isReadMethod = req.method === 'GET' || req.method === 'HEAD';
+  if (isReadMethod && (pathname === '/' || pathname === '/index.html')) {
+    return serveStaticFile(req, res, ROOT_DIR, 'index.html', 'no-cache');
   }
 
-  if (req.method === 'GET' && pathname === '/manifest.json') {
-    return serveStaticFile(res, ROOT_DIR, 'manifest.json', 'public, max-age=3600', {
+  if (isReadMethod && pathname === '/manifest.json') {
+    return serveStaticFile(req, res, ROOT_DIR, 'manifest.json', 'public, max-age=3600', {
       'Content-Type': 'application/manifest+json; charset=utf-8'
     });
   }
 
-  if (req.method === 'GET' && pathname === '/sw.js') {
-    return serveStaticFile(res, ROOT_DIR, 'sw.js', 'no-cache', {
+  if (isReadMethod && pathname === '/sw.js') {
+    return serveStaticFile(req, res, ROOT_DIR, 'sw.js', 'no-cache', {
       'Service-Worker-Allowed': '/'
     });
   }
 
-  // Serve all static assets from public/ (css, js, data, assets, images)
-  if (req.method === 'GET' && pathname.length > 1) {
+  // Serve all static assets from public/ (css, js, data, assets, images, live2d)
+  if (isReadMethod && pathname.length > 1) {
     const relPath = pathname.slice(1);
-    return serveStaticFile(res, PUBLIC_DIR, relPath, cacheControlForPublicPath(pathname));
+    return serveStaticFile(req, res, PUBLIC_DIR, relPath, cacheControlForPublicPath(pathname));
   }
 
   return sendJson(res, 404, { error: 'NOT_FOUND' });

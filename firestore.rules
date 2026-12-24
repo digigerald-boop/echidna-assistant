@@ -76,6 +76,7 @@ service cloud.firestore {
           'kanban',
           'chatHistory',
           'aiPreferences',
+          'activeWardrobeId',
           'updatedAt'
         ])
         && data.ownerId is string
@@ -94,6 +95,11 @@ service cloud.firestore {
         && data.chatHistory is list
         && data.chatHistory.size() <= 40
         && isValidAiPreferences(data.aiPreferences)
+        && (!('activeWardrobeId' in data)
+            || data.activeWardrobeId == null
+            || (data.activeWardrobeId is string
+                && data.activeWardrobeId.size() <= 64
+                && data.activeWardrobeId.matches("^[a-zA-Z0-9_-]*$")))
         && data.updatedAt is int
         && data.updatedAt > 0;
     }

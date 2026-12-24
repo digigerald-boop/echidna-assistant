@@ -11,7 +11,8 @@
     {
       "id": "day_teaparty",
       "name": "日間茶會・黑洋裝",
-      "image": "/images/scenes/01_day_teaparty.webp",
+      "image": "/images/backgrounds/day_teaparty.webp",
+      "video": "/images/backgrounds/day_teaparty.mp4",
       "timeSlot": "day",
       "weatherTag": ["clear", "partly-cloudy", "cloudy"],
       "isEasterEgg": false,
@@ -26,7 +27,8 @@
     {
       "id": "day_shock_easteregg",
       "name": "茶會驚嚇・噴茶飛書",
-      "image": "/images/scenes/02_day_shock_easteregg.webp",
+      "image": "/images/backgrounds/day_shock_easteregg.webp",
+      "video": "/images/backgrounds/day_teaparty.mp4",
       "timeSlot": "day",
       "weatherTag": ["any"],
       "isEasterEgg": true,
@@ -41,7 +43,8 @@
     {
       "id": "sunset_teaparty",
       "name": "黃昏品茶・晚霞洋傘",
-      "image": "/images/scenes/03_sunset_teaparty.webp",
+      "image": "/images/backgrounds/sunset_teaparty.webp",
+      "video": "/images/backgrounds/sunset_teaparty.mp4",
       "timeSlot": "sunset",
       "weatherTag": ["clear", "partly-cloudy", "cloudy"],
       "isEasterEgg": false,
@@ -56,7 +59,8 @@
     {
       "id": "night_starrysky",
       "name": "星空休憩・夜色草原",
-      "image": "/images/scenes/04_night_starrysky.webp",
+      "image": "/images/backgrounds/night_starrysky.webp",
+      "video": "/images/backgrounds/night_starrysky.mp4",
       "timeSlot": "night",
       "weatherTag": ["clear", "cloudy", "rain"],
       "isEasterEgg": false,
@@ -71,7 +75,8 @@
     {
       "id": "study_working",
       "name": "書房專注・執務模式",
-      "image": "/images/scenes/05_study_working.webp",
+      "image": "/images/backgrounds/study_working.webp",
+      "video": "/images/backgrounds/study_working.mp4",
       "timeSlot": "study",
       "weatherTag": ["any", "rain", "fog"],
       "isEasterEgg": false,

@@ -1856,7 +1856,7 @@
     });
   }
 
-  function playBrowserSpeechFallback(text, sessionId, onEnded) {
+  function playBrowserSpeechFallback(text, sessionId, onEnded, forceUnmuted = false) {
     if (sessionId !== voiceSessionCounter) return;
     const chunks = splitIntoSpeechChunks(text, 55);
     if (chunks.length === 0) {
@@ -1900,7 +1900,7 @@
       if (typeof onEnded === 'function') onEnded();
     };
 
-    if (!isMuted && 'speechSynthesis' in window) {
+    if ((!isMuted || forceUnmuted) && 'speechSynthesis' in window) {
       try {
         const voices = window.speechSynthesis.getVoices() || [];
         const jpVoices = voices.filter((v) => v.lang && /^ja([-_]|$)/i.test(v.lang));
@@ -1967,7 +1967,7 @@
     }
 
     // Even when browser lacks a JP voice pack (and is not muted), animate mouth gently with subtitle timing
-    if (!isMuted && window.EchidnaLive2D) {
+    if ((!isMuted || forceUnmuted) && window.EchidnaLive2D) {
       window.EchidnaLive2D.startSpeechLipSync({
         text,
         rate: 0.95,
@@ -1984,7 +1984,8 @@
     stopVoicePlayback(true);
     const sessionId = voiceSessionCounter;
     const onEnded = typeof overrideOpts?.onEnded === 'function' ? overrideOpts.onEnded : null;
-    if (isMuted && !overrideOpts?.isPreview) {
+    const forceUnmuted = Boolean(overrideOpts?.isPreview || overrideOpts?.forceUnmuted);
+    if (isMuted && !forceUnmuted) {
       if (onEnded) onEnded();
       return;
     }
@@ -1999,10 +2000,10 @@
     const styleId = overrideOpts?.ttsStyle || aiConfig.ttsStyle || DEFAULT_AI_CONFIG.ttsStyle;
     const apiKeyOverride = typeof overrideOpts?.apiKey === 'string' ? overrideOpts.apiKey : undefined;
     const activeKey = (apiKeyOverride !== undefined ? apiKeyOverride : aiConfig.apiKey || '').trim();
-    const canUseGeminiTts = (!isMuted || Boolean(overrideOpts?.isPreview)) && engine === 'gemini' && (Boolean(activeKey) || Boolean(currentUser && serverGeminiEnabled));
+    const canUseGeminiTts = (!isMuted || forceUnmuted) && engine === 'gemini' && (Boolean(activeKey) || Boolean(currentUser && serverGeminiEnabled));
 
     if (!canUseGeminiTts) {
-      playBrowserSpeechFallback(text, sessionId, onEnded);
+      playBrowserSpeechFallback(text, sessionId, onEnded, forceUnmuted);
       return;
     }
 
@@ -2053,9 +2054,24 @@
       } else {
         showToast('AI 語音暫忙，已自動切換瀏覽器語音');
       }
-      playBrowserSpeechFallback(text, sessionId, onEnded);
+      playBrowserSpeechFallback(text, sessionId, onEnded, forceUnmuted);
     }
   }
+
+  // Expose read-only Japanese TTS bridge for standalone modules (e.g. JP Classroom)
+  window.EchidnaVoice = {
+    speakJapanese(jpText, opts = {}) {
+      const clean = String(jpText || '').trim();
+      if (!clean) return Promise.resolve();
+      return playCurrentVoice(clean, {
+        ...opts,
+        forceUnmuted: true
+      });
+    },
+    stop() {
+      stopVoicePlayback(true);
+    }
+  };
 
   let audioCtx = null;
   let bgmPlaying = false;

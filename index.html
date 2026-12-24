@@ -13,15 +13,16 @@
   <link rel="apple-touch-icon" sizes="192x192" href="/images/icons/app_icon_192.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="/images/icons/app_icon_192.png" />
   <link rel="manifest" href="/manifest.json" />
-  <link rel="stylesheet" href="/css/style.css?v=20261224r" />
+  <link rel="stylesheet" href="/css/style.css?v=20261224s" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script type="module" src="/assets/firebase-client.js?v=20261224r"></script>
-  <script type="module" src="/js/live2d-controller.js?v=20261224r"></script>
-  <script defer src="/js/wardrobe.js?v=20261224r"></script>
-  <script defer src="/js/calendar.js?v=20261224r"></script>
-  <script defer src="/js/app.js?v=20261224r"></script>
+  <script type="module" src="/assets/firebase-client.js?v=20261224s"></script>
+  <script type="module" src="/js/live2d-controller.js?v=20261224s"></script>
+  <script defer src="/js/wardrobe.js?v=20261224s"></script>
+  <script defer src="/js/calendar.js?v=20261224s"></script>
+  <script defer src="/js/app.js?v=20261224s"></script>
+  <script defer src="/js/jp-classroom.js?v=20261224s"></script>
 </head>
 <body>
   <div id="ambientBg" class="ambient-bg"></div>
@@ -183,8 +184,8 @@
         </button>
       </nav>
 
-      <!-- RIGHT FLOATING BUTTONS (Kanban + Dressing Room) -->
-      <nav aria-label="右側功能列" class="absolute right-3 top-[33%] z-[22] flex flex-col gap-3">
+      <!-- RIGHT FLOATING BUTTONS (Kanban + Dressing Room + JP Classroom) -->
+      <nav aria-label="右側功能列" class="absolute right-3 top-[27%] z-[22] flex flex-col gap-3">
         <button type="button" data-panel="kanban" class="side-btn glass-btn w-[58px] h-[58px] rounded-full flex flex-col items-center justify-center gap-0.5 text-[#1e354d] touch-manipulation cursor-pointer">
           <i data-lucide="kanban-square" class="w-5 h-5"></i>
           <span class="text-[10px] font-semibold leading-none">看板</span>
@@ -198,6 +199,15 @@
           <span id="wardrobeActiveDot" class="hidden absolute top-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border border-white shadow-sm"></span>
           <span class="text-[18px] leading-none" aria-hidden="true">👗</span>
           <span class="text-[10px] font-semibold leading-none">更衣室</span>
+        </button>
+        <button
+          id="jpClassroomOpenBtn"
+          type="button"
+          title="開啟艾姬多娜的日文小教室（400 句實用片語）"
+          class="glass-btn relative w-[58px] h-[58px] rounded-full flex flex-col items-center justify-center gap-0.5 text-[#1e354d] touch-manipulation cursor-pointer"
+        >
+          <span class="text-[18px] leading-none" aria-hidden="true">🎧</span>
+          <span class="text-[10px] font-semibold leading-none">日文教室</span>
         </button>
       </nav>
 
@@ -418,6 +428,76 @@
               <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
               <span>恢復預設造型（首頁自動模式）</span>
             </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- JP CLASSROOM (日文小教室) LAZY-LOADED GLASSMORPHISM OVERLAY -->
+      <div
+        id="jpClassroomModal"
+        class="jp-classroom-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="jpClassroomTitle"
+        aria-hidden="true"
+      >
+        <div id="jpClassroomBackdrop" class="jp-classroom-backdrop"></div>
+        <div id="jpClassroomBg" class="jp-classroom-bg" aria-hidden="true"></div>
+        <div class="jp-classroom-scrim" aria-hidden="true"></div>
+        <img
+          id="jpTeacherSprite"
+          alt="艾姬多娜老師立繪"
+          class="jp-teacher-sprite"
+          decoding="async"
+        />
+
+        <div class="jp-classroom-shell">
+          <div class="jp-classroom-header">
+            <div class="jp-classroom-title-wrap">
+              <span class="jp-classroom-icon" aria-hidden="true">🎧</span>
+              <div style="min-width:0;">
+                <h2 id="jpClassroomTitle" class="jp-classroom-title">艾姬多娜的日文小教室</h2>
+                <p class="jp-classroom-sub">4 大主題・400 句實用日語＋純日語語音朗讀</p>
+              </div>
+            </div>
+            <div class="jp-classroom-header-right">
+              <span id="jpProgressPill" class="jp-stat-pill">1 / 100</span>
+              <span id="jpMasteredPill" class="jp-stat-pill is-emerald">已熟記 0 / 100</span>
+              <button
+                id="jpClassroomCloseBtn"
+                type="button"
+                aria-label="關閉日文小教室"
+                class="jp-close-btn"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div id="jpPackTabs" class="jp-pack-tabs" role="tablist" aria-label="日文主題包"></div>
+          <div id="jpTagBar" class="jp-tag-bar" aria-label="情境標籤篩選"></div>
+
+          <div id="jpCardBody" class="jp-practice-card thin-scroll" aria-live="polite"></div>
+
+          <div class="jp-controls-wrap">
+            <div class="jp-speak-row">
+              <button id="jpSpeakBtn" type="button" class="jp-speak-btn" aria-pressed="false">
+                <span aria-hidden="true">🔊</span>
+                <span data-speak-label>唸給我聽</span>
+              </button>
+            </div>
+            <div class="jp-nav-row">
+              <button id="jpPrevBtn" type="button" class="jp-secondary-btn">◀ 上一句</button>
+              <button id="jpRandomBtn" type="button" class="jp-secondary-btn">🎲 隨機一句</button>
+              <button id="jpNextBtn" type="button" class="jp-secondary-btn">下一句 ▶</button>
+            </div>
+            <div class="jp-util-row">
+              <button id="jpToggleKanaBtn" type="button" class="jp-secondary-btn" aria-pressed="false">🙈 遮住假名</button>
+              <button id="jpMasterBtn" type="button" class="jp-secondary-btn" aria-pressed="false">☆ 標記熟記</button>
+            </div>
           </div>
         </div>
       </div>

@@ -249,6 +249,83 @@
   ];
   let live2dSmileCursor = 0;
 
+  let live2dBackdropVideoWired = false;
+
+  function wireLive2DBackdropVideoLifecycle() {
+    if (live2dBackdropVideoWired) return;
+    const video = document.getElementById('live2dBackdropVideo');
+    const backdrop = document.getElementById('live2dBackdrop');
+    if (!video || !backdrop) return;
+    live2dBackdropVideoWired = true;
+
+    const markReady = () => {
+      if (video.dataset.videoSrc) {
+        backdrop.classList.add('has-video');
+      }
+    };
+    video.addEventListener('loadeddata', markReady);
+    video.addEventListener('playing', markReady);
+    video.addEventListener('error', () => {
+      backdrop.classList.remove('has-video');
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      syncLive2DBackdropVideoState();
+    });
+    window.addEventListener('pageshow', () => {
+      syncLive2DBackdropVideoState();
+    });
+    window.addEventListener('pagehide', () => {
+      try {
+        video.pause();
+      } catch (_e) {}
+    });
+    // Retry muted autoplay after first touch/pointer gesture (e.g., iOS Low Power Mode)
+    const resumeOnGesture = () => {
+      if (live2dActive && !document.hidden && video.dataset.videoSrc && video.paused) {
+        video.muted = true;
+        video.play().catch(() => {});
+      }
+    };
+    window.addEventListener('pointerdown', resumeOnGesture, { passive: true });
+  }
+
+  function syncLive2DBackdropVideoState() {
+    const video = document.getElementById('live2dBackdropVideo');
+    const backdrop = document.getElementById('live2dBackdrop');
+    if (!video) return;
+    const desiredSrc = video.dataset.desiredVideoSrc || '';
+    const shouldPlay = Boolean(live2dActive && !document.hidden && desiredSrc);
+    if (shouldPlay) {
+      if (video.dataset.videoSrc !== desiredSrc) {
+        if (backdrop) backdrop.classList.remove('has-video');
+        video.dataset.videoSrc = desiredSrc;
+        video.muted = true;
+        video.defaultMuted = true;
+        video.loop = true;
+        video.playsInline = true;
+        video.src = desiredSrc;
+        video.load();
+      } else if (video.readyState >= 2 && backdrop) {
+        backdrop.classList.add('has-video');
+      }
+      video.muted = true;
+      video.defaultMuted = true;
+      video.loop = true;
+      video.playsInline = true;
+      if (video.paused) {
+        const playPromise = video.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => {});
+        }
+      }
+    } else if (!video.paused) {
+      try {
+        video.pause();
+      } catch (_e) {}
+    }
+  }
+
   function updateLive2DToggleUI() {
     const stage = document.getElementById('stage');
     if (stage) {
@@ -266,9 +343,11 @@
         ? '目前：Live2D 互動模式（點擊切換回靜態立繪）'
         : '目前：靜態情境立繪（點擊開啟 Live2D 互動模式）';
     }
+    syncLive2DBackdropVideoState();
   }
 
   function syncLive2DBackdrop(sceneKey, activeOutfit) {
+    wireLive2DBackdropVideoLifecycle();
     const backdrop = document.getElementById('live2dBackdrop');
     if (backdrop) {
       backdrop.setAttribute('data-mood', sceneKey || 'day');
@@ -276,6 +355,24 @@
     const art = document.getElementById('live2dBackdropArt');
     if (art && activeOutfit && activeOutfit.image) {
       art.style.backgroundImage = `url('${activeOutfit.image}')`;
+    }
+    const video = document.getElementById('live2dBackdropVideo');
+    if (video) {
+      if (activeOutfit && activeOutfit.image) {
+        video.setAttribute('poster', activeOutfit.image);
+      }
+      const nextVideo = activeOutfit && activeOutfit.video ? activeOutfit.video : '';
+      if (nextVideo) {
+        video.dataset.desiredVideoSrc = nextVideo;
+        syncLive2DBackdropVideoState();
+      } else {
+        if (backdrop) backdrop.classList.remove('has-video');
+        delete video.dataset.desiredVideoSrc;
+        delete video.dataset.videoSrc;
+        try {
+          video.pause();
+        } catch (_e) {}
+      }
     }
     if (window.EchidnaLive2D && window.EchidnaLive2D.isReady()) {
       window.EchidnaLive2D.setSceneMood(sceneKey || 'day');

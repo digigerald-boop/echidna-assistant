@@ -13,15 +13,15 @@
   <link rel="apple-touch-icon" sizes="192x192" href="/images/icons/app_icon_192.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="/images/icons/app_icon_192.png" />
   <link rel="manifest" href="/manifest.json" />
-  <link rel="stylesheet" href="/css/style.css?v=20261224d" />
+  <link rel="stylesheet" href="/css/style.css?v=20261224e" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script type="module" src="/assets/firebase-client.js?v=20261224d"></script>
-  <script type="module" src="/js/live2d-controller.js?v=20261224d"></script>
-  <script defer src="/js/wardrobe.js?v=20261224d"></script>
-  <script defer src="/js/calendar.js?v=20261224d"></script>
-  <script defer src="/js/app.js?v=20261224d"></script>
+  <script type="module" src="/assets/firebase-client.js?v=20261224e"></script>
+  <script type="module" src="/js/live2d-controller.js?v=20261224e"></script>
+  <script defer src="/js/wardrobe.js?v=20261224e"></script>
+  <script defer src="/js/calendar.js?v=20261224e"></script>
+  <script defer src="/js/app.js?v=20261224e"></script>
 </head>
 <body>
   <div id="ambientBg" class="ambient-bg"></div>
@@ -31,9 +31,20 @@
       <!-- Lazy-loaded WebP Sprite Stage (populated on-demand by wardrobe.js) -->
       <div id="spriteStage" class="sprite-stage" aria-hidden="true"></div>
 
-      <!-- Live2D Soft-Blurred Scene Atmosphere Backdrop & Transparent WebGL2 Foreground -->
+      <!-- Live2D Animated Video / Soft-Blurred Scene Atmosphere Backdrop & Transparent WebGL2 Foreground -->
       <div id="live2dBackdrop" class="live2d-backdrop" data-mood="day" aria-hidden="true">
         <div id="live2dBackdropArt" class="live2d-backdrop-art"></div>
+        <video
+          id="live2dBackdropVideo"
+          class="live2d-backdrop-video"
+          autoplay
+          loop
+          muted
+          playsinline
+          webkit-playsinline="true"
+          preload="metadata"
+          aria-hidden="true"
+        ></video>
         <div class="live2d-backdrop-tint"></div>
       </div>
       <canvas id="live2dCanvas" class="live2d-canvas" aria-label="艾姬多娜 Live2D 互動模型"></canvas>

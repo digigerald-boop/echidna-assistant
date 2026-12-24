@@ -127,20 +127,46 @@ html, body {
   background-position: center top;
   filter: blur(22px) saturate(1.12) brightness(0.92);
   transform: scale(1.08);
-  transition: background-image 0.65s ease, filter 0.65s ease;
+  transition: background-image 0.65s ease, filter 0.65s ease, opacity 0.45s ease;
+}
+
+.live2d-backdrop-video {
+  position: absolute;
+  inset: -10px;
+  width: calc(100% + 20px);
+  height: calc(100% + 20px);
+  object-fit: cover;
+  object-position: center center;
+  transform: scale(1.06);
+  filter: blur(1.5px) saturate(1.08) brightness(0.96);
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), filter 0.65s ease;
+}
+
+.live2d-backdrop.has-video .live2d-backdrop-video {
+  opacity: 1;
 }
 
 .live2d-backdrop-tint {
   position: absolute;
   inset: 0;
-  transition: background 0.65s ease;
+  transition: background 0.65s ease, opacity 0.55s ease;
   background:
     radial-gradient(circle at 50% 24%, rgba(255, 255, 255, 0.32) 0%, transparent 56%),
     linear-gradient(180deg, rgba(186, 224, 250, 0.44) 0%, rgba(125, 184, 224, 0.28) 48%, rgba(36, 59, 83, 0.56) 100%);
 }
 
+.live2d-backdrop.has-video .live2d-backdrop-tint {
+  opacity: 0.42;
+}
+
 .live2d-backdrop[data-mood="day"] .live2d-backdrop-art {
   filter: blur(22px) saturate(1.14) brightness(0.98);
+}
+.live2d-backdrop[data-mood="day"] .live2d-backdrop-video {
+  filter: blur(1.5px) saturate(1.06) brightness(0.98);
 }
 .live2d-backdrop[data-mood="day"] .live2d-backdrop-tint {
   background:
@@ -151,6 +177,9 @@ html, body {
 .live2d-backdrop[data-mood="sunset"] .live2d-backdrop-art {
   filter: blur(22px) saturate(1.25) brightness(0.9);
 }
+.live2d-backdrop[data-mood="sunset"] .live2d-backdrop-video {
+  filter: blur(1.5px) saturate(1.12) brightness(0.95);
+}
 .live2d-backdrop[data-mood="sunset"] .live2d-backdrop-tint {
   background:
     radial-gradient(circle at 50% 26%, rgba(255, 214, 165, 0.38) 0%, transparent 58%),
@@ -159,6 +188,9 @@ html, body {
 
 .live2d-backdrop[data-mood="night"] .live2d-backdrop-art {
   filter: blur(24px) saturate(1.1) brightness(0.62);
+}
+.live2d-backdrop[data-mood="night"] .live2d-backdrop-video {
+  filter: blur(1.5px) saturate(1.08) brightness(0.88);
 }
 .live2d-backdrop[data-mood="night"] .live2d-backdrop-tint {
   background:
@@ -169,6 +201,9 @@ html, body {
 .live2d-backdrop[data-mood="study"] .live2d-backdrop-art {
   filter: blur(24px) saturate(1.05) brightness(0.72);
 }
+.live2d-backdrop[data-mood="study"] .live2d-backdrop-video {
+  filter: blur(1.5px) saturate(1.06) brightness(0.9);
+}
 .live2d-backdrop[data-mood="study"] .live2d-backdrop-tint {
   background:
     radial-gradient(circle at 50% 28%, rgba(253, 224, 171, 0.26) 0%, transparent 58%),
@@ -177,6 +212,9 @@ html, body {
 
 .live2d-backdrop[data-mood="shock"] .live2d-backdrop-art {
   filter: blur(20px) saturate(1.22) brightness(0.95);
+}
+.live2d-backdrop[data-mood="shock"] .live2d-backdrop-video {
+  filter: blur(2px) saturate(1.14) brightness(0.97);
 }
 .live2d-backdrop[data-mood="shock"] .live2d-backdrop-tint {
   background:

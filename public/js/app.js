@@ -399,7 +399,7 @@
   async function ensureLive2DControllerLoaded() {
     if (window.EchidnaLive2D) return window.EchidnaLive2D;
     try {
-      await import('/js/live2d-controller.js?v=20261224k');
+      await import('/js/live2d-controller.js?v=20261224l');
     } catch (err) {
       console.warn('Dynamic Live2D controller import failed:', err);
     }
@@ -3434,6 +3434,20 @@ ${calendarSummary}
       }
     });
     document.getElementById('bgmBtn').addEventListener('click', toggleBGM);
+    const hideDialogueBtn = document.getElementById('hideDialogueBtn');
+    const showDialogueBtn = document.getElementById('showDialogueBtn');
+    const setDialogueHidden = (hidden) => {
+      const stage = document.getElementById('stage');
+      if (stage) stage.classList.toggle('dialogue-hidden', Boolean(hidden));
+      const sec = document.getElementById('dialogueSection');
+      if (sec) sec.setAttribute('aria-hidden', hidden ? 'true' : 'false');
+    };
+    if (hideDialogueBtn) {
+      hideDialogueBtn.addEventListener('click', () => setDialogueHidden(true));
+    }
+    if (showDialogueBtn) {
+      showDialogueBtn.addEventListener('click', () => setDialogueHidden(false));
+    }
     document.getElementById('muteBtn').addEventListener('click', () => {
       isMuted = !isMuted;
       saveVoiceMutedPreference(isMuted);

@@ -287,6 +287,74 @@ html, body {
   display: flex;
 }
 
+.stage.dialogue-hidden .live2d-action-dock {
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}
+
+.bottom-vignette {
+  transition: opacity 0.28s ease;
+}
+
+.stage.dialogue-hidden .bottom-vignette {
+  opacity: 0;
+}
+
+/* Dismissible Bottom Dialogue Section & Restore Pill */
+.dialogue-section {
+  z-index: 20;
+  transition: opacity 0.26s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.26s ease;
+}
+
+.stage.dialogue-hidden .dialogue-section {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(28px);
+}
+
+.dialogue-restore-pill {
+  position: absolute;
+  left: 14px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 22;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  background: rgba(246, 244, 238, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: #1e354d;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.24);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(10px) scale(0.94);
+  transition: opacity 0.24s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.24s ease, background-color 0.16s ease;
+}
+
+.dialogue-restore-pill:hover {
+  background: rgba(255, 255, 255, 0.96);
+}
+
+.dialogue-restore-pill:active {
+  transform: translateY(0) scale(0.95);
+}
+
+.stage.dialogue-hidden .dialogue-restore-pill {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+
 .live2d-action-trigger {
   position: relative;
   display: inline-flex;

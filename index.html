@@ -13,15 +13,15 @@
   <link rel="apple-touch-icon" sizes="192x192" href="/images/icons/app_icon_192.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="/images/icons/app_icon_192.png" />
   <link rel="manifest" href="/manifest.json" />
-  <link rel="stylesheet" href="/css/style.css?v=20261224a" />
+  <link rel="stylesheet" href="/css/style.css?v=20261224b" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script type="module" src="/assets/firebase-client.js?v=20261224a"></script>
-  <script type="module" src="/js/live2d-controller.js?v=20261224a"></script>
-  <script defer src="/js/wardrobe.js?v=20261224a"></script>
-  <script defer src="/js/calendar.js?v=20261224a"></script>
-  <script defer src="/js/app.js?v=20261224a"></script>
+  <script type="module" src="/assets/firebase-client.js?v=20261224b"></script>
+  <script type="module" src="/js/live2d-controller.js?v=20261224b"></script>
+  <script defer src="/js/wardrobe.js?v=20261224b"></script>
+  <script defer src="/js/calendar.js?v=20261224b"></script>
+  <script defer src="/js/app.js?v=20261224b"></script>
 </head>
 <body>
   <div id="ambientBg" class="ambient-bg"></div>
@@ -177,6 +177,44 @@
           <span class="text-[10px] font-semibold leading-none">看板</span>
         </button>
       </nav>
+
+      <!-- LIVE2D COLLAPSIBLE ACTION & EXPRESSION MINI DOCK -->
+      <div id="live2dActionDock" class="live2d-action-dock" aria-label="Live2D 動作與表情快捷列">
+        <button
+          id="live2dActionToggleBtn"
+          type="button"
+          aria-expanded="false"
+          aria-controls="live2dActionMenu"
+          title="展開或收合 Live2D 動作／表情快捷列"
+          class="live2d-action-trigger glass-btn"
+        >
+          <span id="live2dDemoDot" class="hidden w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+          <span>動作</span>
+        </button>
+        <div id="live2dActionMenu" class="live2d-action-menu" role="menu" aria-hidden="true">
+          <button type="button" data-l2d-action="demo" class="live2d-action-item" role="menuitem">
+            <span>律動搖擺</span>
+            <span id="live2dDemoTag" class="action-pill-tag">關</span>
+          </button>
+          <button type="button" data-l2d-action="smile" class="live2d-action-item" role="menuitem">
+            <span>微笑</span>
+            <span class="action-pill-tag">表情</span>
+          </button>
+          <button type="button" data-l2d-action="surprised" class="live2d-action-item" role="menuitem">
+            <span>驚訝</span>
+            <span class="action-pill-tag">表情</span>
+          </button>
+          <button type="button" data-l2d-action="study" class="live2d-action-item" role="menuitem">
+            <span>專注</span>
+            <span class="action-pill-tag">表情</span>
+          </button>
+          <button type="button" data-l2d-action="shy" class="live2d-action-item" role="menuitem">
+            <span>微羞臉紅</span>
+            <span class="action-pill-tag">表情</span>
+          </button>
+        </div>
+      </div>
 
       <!-- BOTTOM VISUAL NOVEL DIALOGUE BOX -->
       <section class="absolute inset-x-3 pwa-safe-bottom z-20">

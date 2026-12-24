@@ -312,12 +312,17 @@
         stageEl,
         onReady: () => {
           l2d.setSceneMood(getEffectiveScene());
+          syncLive2DActionDockUI();
+        },
+        onStateChange: (state) => {
+          syncLive2DActionDockUI(state);
         },
         onFallback: (reason) => {
           if (reason === 'WEBGL2_UNSUPPORTED' || reason === 'WEBGL2_INIT_FAILED') {
             live2dSupported = false;
           }
           live2dActive = false;
+          setLive2DActionDockOpen(false);
           updateLive2DToggleUI();
         }
       });
@@ -326,6 +331,7 @@
         l2d.setEnabled(true);
         l2d.setSceneMood(getEffectiveScene());
         updateLive2DToggleUI();
+        syncLive2DActionDockUI();
         if (!silent) showToast('已開啟 Live2D 互動模式');
         return true;
       }
@@ -338,8 +344,48 @@
     }
   }
 
+  let live2dActionDockOpen = false;
+
+  function setLive2DActionDockOpen(open) {
+    live2dActionDockOpen = Boolean(open);
+    const dock = document.getElementById('live2dActionDock');
+    const toggleBtn = document.getElementById('live2dActionToggleBtn');
+    const menu = document.getElementById('live2dActionMenu');
+    if (dock) dock.classList.toggle('is-open', live2dActionDockOpen);
+    if (toggleBtn) {
+      toggleBtn.classList.toggle('is-open', live2dActionDockOpen);
+      toggleBtn.setAttribute('aria-expanded', live2dActionDockOpen ? 'true' : 'false');
+    }
+    if (menu) menu.setAttribute('aria-hidden', live2dActionDockOpen ? 'false' : 'true');
+  }
+
+  function syncLive2DActionDockUI(stateOverride = null) {
+    const l2d = window.EchidnaLive2D;
+    const stats = stateOverride || (l2d && l2d.isReady() ? l2d.getDebugStats() : null);
+    const demoOn = Boolean(stats ? stats.demoMode : (l2d && typeof l2d.isDemoMode === 'function' && l2d.isDemoMode()));
+    const currentExpr = stats && stats.expression ? stats.expression : 'neutral';
+
+    const demoDot = document.getElementById('live2dDemoDot');
+    if (demoDot) demoDot.classList.toggle('hidden', !demoOn);
+    const demoTag = document.getElementById('live2dDemoTag');
+    if (demoTag) demoTag.textContent = demoOn ? '開' : '關';
+
+    const menu = document.getElementById('live2dActionMenu');
+    if (menu) {
+      menu.querySelectorAll('[data-l2d-action]').forEach((btn) => {
+        const action = btn.getAttribute('data-l2d-action');
+        if (action === 'demo') {
+          btn.classList.toggle('is-active', demoOn);
+        } else {
+          btn.classList.toggle('is-active', currentExpr === action);
+        }
+      });
+    }
+  }
+
   function disableLive2DMode({ silent = false } = {}) {
     live2dActive = false;
+    setLive2DActionDockOpen(false);
     if (window.EchidnaLive2D) {
       window.EchidnaLive2D.setEnabled(false);
     }
@@ -2460,6 +2506,10 @@ ${calendarSummary}
       const counterEl = document.getElementById('lineCounter');
       if (counterEl) counterEl.textContent = 'AI';
 
+      if (live2dActive && window.EchidnaLive2D && window.EchidnaLive2D.isReady()) {
+        window.EchidnaLive2D.reactToAiReply({ mood, jp, zh });
+      }
+
       if (aiConfig.autoSpeak) {
         playCurrentVoice(null, mood === 'shock' ? { onEnded: notifyShockVoiceEnded } : null);
       }
@@ -2671,6 +2721,54 @@ ${calendarSummary}
         }
       });
     }
+
+    // Collapsible Live2D Action & Expression Mini Dock
+    const live2dActionDock = document.getElementById('live2dActionDock');
+    const live2dActionToggleBtn = document.getElementById('live2dActionToggleBtn');
+    const live2dActionMenu = document.getElementById('live2dActionMenu');
+    if (live2dActionToggleBtn) {
+      live2dActionToggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setLive2DActionDockOpen(!live2dActionDockOpen);
+        syncLive2DActionDockUI();
+      });
+    }
+    if (live2dActionMenu) {
+      live2dActionMenu.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-l2d-action]');
+        if (!btn) return;
+        e.stopPropagation();
+        const l2d = window.EchidnaLive2D;
+        if (!l2d || !l2d.isReady()) {
+          showToast('Live2D 尚未載入完成');
+          return;
+        }
+        const action = btn.getAttribute('data-l2d-action');
+        if (action === 'demo') {
+          const isOn = l2d.toggleDemoMode();
+          syncLive2DActionDockUI();
+          showToast(isOn ? '已開啟律動搖擺（Demo 模式）' : '已關閉律動搖擺');
+          return;
+        }
+        const actionConfigs = {
+          smile: { expr: 'smile', gesture: 'nod', impulse: 0.45, toast: '表情：溫柔微笑' },
+          surprised: { expr: 'surprised', gesture: 'surprised_bounce', impulse: 0.95, toast: '表情：驚訝反應' },
+          study: { expr: 'study', gesture: 'nod', impulse: 0.28, toast: '表情：專注思考' },
+          shy: { expr: 'shy', gesture: 'shy_fidget', impulse: 0.55, toast: '表情：微羞臉紅' }
+        };
+        const cfg = actionConfigs[action];
+        if (!cfg) return;
+        l2d.triggerExpression(cfg.expr, 4500, cfg.impulse);
+        l2d.playGesture(cfg.gesture, 2.2);
+        syncLive2DActionDockUI();
+        showToast(cfg.toast);
+      });
+    }
+    document.addEventListener('click', (e) => {
+      if (live2dActionDockOpen && live2dActionDock && !live2dActionDock.contains(e.target)) {
+        setLive2DActionDockOpen(false);
+      }
+    });
 
     // Scene pills
     document.querySelectorAll('.scene-pill').forEach((btn) => {

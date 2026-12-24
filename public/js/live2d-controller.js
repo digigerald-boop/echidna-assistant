@@ -24,9 +24,9 @@ import {
   findSegmentAt,
   findSegmentByChar,
   scaleTimeline
-} from '/live2d/engine/banana-live2d-bundle.js';
+} from '/live2d/engine/banana-live2d-bundle.js?v=20261224f';
 
-const ASSET_VERSION = '20261224c';
+const ASSET_VERSION = '20261224f';
 const RIG_URL = `/live2d/echidna/rig.json?v=${ASSET_VERSION}`;
 const MAX_DPR = 2;
 
@@ -342,11 +342,15 @@ class EchidnaLive2DController {
     this._resizeObserver = null;
   }
 
-  isSupported() {
-    if (this.supported === null) {
+  isSupported(forceRecheck = false) {
+    if (forceRecheck || this.supported === null) {
       this.supported = detectWebGL2Support();
     }
     return this.supported;
+  }
+
+  getLastError() {
+    return this.lastError || '';
   }
 
   isReady() {
@@ -367,9 +371,11 @@ class EchidnaLive2DController {
     if (this.initialized) return true;
     if (this.initializingPromise) return this.initializingPromise;
 
+    this.lastError = '';
     this.initializingPromise = (async () => {
-      if (!this.canvas || !this.isSupported()) {
+      if (!this.canvas || !this.isSupported(true)) {
         this.supported = false;
+        this.lastError = 'WEBGL2_UNSUPPORTED';
         this.onFallback?.('WEBGL2_UNSUPPORTED');
         return false;
       }
@@ -379,10 +385,14 @@ class EchidnaLive2DController {
           releaseContextOnInitFailure: true
         });
       } catch (err) {
+        const msg = err?.message || 'WEBGL2_INIT_FAILED';
         console.warn('WebGL2 renderer creation failed, falling back to static sprites:', err);
         this._disposeRendererOnly();
-        this.supported = false;
-        this.onFallback?.(err?.message || 'WEBGL2_INIT_FAILED');
+        this.lastError = msg;
+        if (typeof WebGL2RenderingContext === 'undefined') {
+          this.supported = false;
+        }
+        this.onFallback?.(msg);
         return false;
       }
 
@@ -406,6 +416,7 @@ class EchidnaLive2DController {
         this._attachListeners();
         this._updateFraming();
         this.initialized = true;
+        this.lastError = '';
         this.pausedByVisibility = typeof document !== 'undefined' && document.hidden;
 
         // Render one initial settled frame immediately so first paint is never blank
@@ -419,7 +430,8 @@ class EchidnaLive2DController {
       } catch (err) {
         console.warn('Live2D asset load failed, falling back to static sprites:', err);
         this._disposeRendererOnly();
-        this.onFallback?.(err?.message || 'LIVE2D_LOAD_FAILED');
+        this.lastError = err?.message || 'LIVE2D_LOAD_FAILED';
+        this.onFallback?.(this.lastError);
         return false;
       } finally {
         this.initializingPromise = null;

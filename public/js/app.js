@@ -379,15 +379,32 @@
     }
   }
 
+  async function ensureLive2DControllerLoaded() {
+    if (window.EchidnaLive2D) return window.EchidnaLive2D;
+    try {
+      await import('/js/live2d-controller.js?v=20261224f');
+    } catch (err) {
+      console.warn('Dynamic Live2D controller import failed:', err);
+    }
+    return window.EchidnaLive2D || null;
+  }
+
   async function enableLive2DMode({ silent = false } = {}) {
-    const l2d = window.EchidnaLive2D;
-    if (!l2d || !l2d.isSupported()) {
+    const l2d = await ensureLive2DControllerLoaded();
+    if (!l2d) {
+      live2dActive = false;
+      updateLive2DToggleUI();
+      if (!silent) showToast('Live2D 模組尚未載入完成，請點擊上方手機圖示「更新並重新載入」');
+      return false;
+    }
+    if (!l2d.isSupported(true)) {
       live2dSupported = false;
       live2dActive = false;
       updateLive2DToggleUI();
-      if (!silent) showToast('此裝置不支援 WebGL2，已自動使用靜態立繪');
+      if (!silent) showToast('此瀏覽器未啟用 WebGL2，已維持靜態立繪（建議使用 Safari 開啟）');
       return false;
     }
+    live2dSupported = true;
 
     if (l2d.isReady()) {
       live2dActive = true;
@@ -415,7 +432,7 @@
           syncLive2DActionDockUI(state);
         },
         onFallback: (reason) => {
-          if (reason === 'WEBGL2_UNSUPPORTED' || reason === 'WEBGL2_INIT_FAILED') {
+          if (reason === 'WEBGL2_UNSUPPORTED') {
             live2dSupported = false;
           }
           live2dActive = false;
@@ -435,6 +452,14 @@
       live2dActive = false;
       l2d.setEnabled(false);
       updateLive2DToggleUI();
+      if (!silent && !ok) {
+        const reason = typeof l2d.getLastError === 'function' ? l2d.getLastError() : '';
+        showToast(
+          reason === 'WEBGL2_UNSUPPORTED'
+            ? '此瀏覽器未啟用 WebGL2，已維持靜態立繪'
+            : 'Live2D 暫時無法初始化，請再點一次重試或於手機圖示重新整理'
+        );
+      }
       return false;
     } finally {
       live2dInitializing = false;
@@ -2145,6 +2170,20 @@
             : ''
         }
         <div class="rounded-xl bg-white/90 border border-slate-200/80 p-3 space-y-2 text-xs text-slate-700">
+          <div class="font-bold text-[#243b53]">主畫面 App 更新與除錯</div>
+          <p class="text-[11px] text-slate-500 leading-relaxed">
+            iPhone 主畫面捷徑會保留獨立快取；若新版本（如 Live2D 或動態背景）尚未套用，點下方按鈕即可清除舊快取並立即更新。
+          </p>
+          <button
+            id="pwaForceRefreshBtn"
+            type="button"
+            class="w-full rounded-xl bg-[#243b53] hover:bg-[#1b2e42] text-white py-2 text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm transition"
+          >
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <span>檢查更新並清除快取重載</span>
+          </button>
+        </div>
+        <div class="rounded-xl bg-white/90 border border-slate-200/80 p-3 space-y-2 text-xs text-slate-700">
           <div class="font-bold text-[#243b53]">iPhone（Safari）安裝步驟</div>
           <ol class="list-decimal list-inside space-y-1 text-[11.5px] text-slate-600">
             <li>用 Safari 開啟本網頁正式網址</li>
@@ -2930,11 +2969,40 @@ ${calendarSummary}
   // 9. Service Worker & Bootstrap
   // =========================================================
   if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js').catch((err) => {
-        console.warn('Service Worker registration skipped:', err.message);
-      });
+    let swRegistration = null;
+    const hadControllerAtBoot = Boolean(navigator.serviceWorker.controller);
+    let swReloadTriggered = false;
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadControllerAtBoot || swReloadTriggered) return;
+      try {
+        const lastReload = Number(sessionStorage.getItem('echidna_sw_reload_ts') || '0');
+        if (Date.now() - lastReload < 10000) return;
+        sessionStorage.setItem('echidna_sw_reload_ts', String(Date.now()));
+      } catch (_e) {}
+      swReloadTriggered = true;
+      window.location.reload();
     });
+
+    window.addEventListener('load', () => {
+      navigator.serviceWorker
+        .register('/sw.js', { updateViaCache: 'none' })
+        .then((reg) => {
+          swRegistration = reg;
+          reg.update().catch(() => {});
+        })
+        .catch((err) => {
+          console.warn('Service Worker registration skipped:', err.message);
+        });
+    });
+
+    const checkSwUpdate = () => {
+      if (swRegistration && !document.hidden) {
+        swRegistration.update().catch(() => {});
+      }
+    };
+    document.addEventListener('visibilitychange', checkSwUpdate);
+    window.addEventListener('pageshow', checkSwUpdate);
   }
 
   if ('speechSynthesis' in window) {
@@ -3048,18 +3116,13 @@ ${calendarSummary}
     // Top-bar Live2D <-> Static Sprite toggle button
     const live2dToggleBtn = document.getElementById('live2dToggleBtn');
     if (live2dToggleBtn) {
-      live2dToggleBtn.addEventListener('click', () => {
+      live2dToggleBtn.addEventListener('click', async () => {
         if (live2dActive) {
           live2dPreferred = false;
           saveLive2DPreference(false);
           disableLive2DMode({ silent: false });
         } else {
-          if (!window.EchidnaLive2D || !window.EchidnaLive2D.isSupported()) {
-            live2dSupported = false;
-            updateLive2DToggleUI();
-            showToast('此裝置不支援 WebGL2，已維持靜態情境立繪');
-            return;
-          }
+          const prevWardrobeId = activeWardrobeId;
           if (activeWardrobeId) {
             activeWardrobeId = null;
             window.EchidnaWardrobe?.clearWardrobeSelection({ persist: true });
@@ -3069,7 +3132,11 @@ ${calendarSummary}
           }
           live2dPreferred = true;
           saveLive2DPreference(true);
-          enableLive2DMode({ silent: false });
+          const ok = await enableLive2DMode({ silent: false });
+          if (!ok && prevWardrobeId) {
+            // Keep static scene clean even if retry failed
+            updateLive2DToggleUI();
+          }
         }
       });
     }
@@ -3452,6 +3519,23 @@ ${calendarSummary}
           deferredInstallPrompt = null;
           renderPanelContent('pwa');
         });
+      } else if (btn.id === 'pwaForceRefreshBtn') {
+        btn.disabled = true;
+        showToast('正在清除舊快取並重新載入最新版...');
+        Promise.resolve()
+          .then(async () => {
+            if ('caches' in window) {
+              const keys = await caches.keys();
+              await Promise.all(keys.map((k) => caches.delete(k)));
+            }
+            if ('serviceWorker' in navigator) {
+              const regs = await navigator.serviceWorker.getRegistrations();
+              await Promise.all(regs.map((r) => r.update().catch(() => {})));
+            }
+          })
+          .finally(() => {
+            window.location.reload();
+          });
       } else if (btn.id === 'toggleKeyVisBtn') {
         const inp = document.getElementById('aiKeyInput');
         if (inp) {

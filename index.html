@@ -13,14 +13,15 @@
   <link rel="apple-touch-icon" sizes="192x192" href="/images/icons/app_icon_192.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="/images/icons/app_icon_192.png" />
   <link rel="manifest" href="/manifest.json" />
-  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/style.css?v=20261224a" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script type="module" src="/assets/firebase-client.js"></script>
-  <script defer src="/js/wardrobe.js"></script>
-  <script defer src="/js/calendar.js"></script>
-  <script defer src="/js/app.js"></script>
+  <script type="module" src="/assets/firebase-client.js?v=20261224a"></script>
+  <script type="module" src="/js/live2d-controller.js?v=20261224a"></script>
+  <script defer src="/js/wardrobe.js?v=20261224a"></script>
+  <script defer src="/js/calendar.js?v=20261224a"></script>
+  <script defer src="/js/app.js?v=20261224a"></script>
 </head>
 <body>
   <div id="ambientBg" class="ambient-bg"></div>
@@ -30,17 +31,24 @@
       <!-- Lazy-loaded WebP Sprite Stage (populated on-demand by wardrobe.js) -->
       <div id="spriteStage" class="sprite-stage" aria-hidden="true"></div>
 
+      <!-- Live2D Soft-Blurred Scene Atmosphere Backdrop & Transparent WebGL2 Foreground -->
+      <div id="live2dBackdrop" class="live2d-backdrop" data-mood="day" aria-hidden="true">
+        <div id="live2dBackdropArt" class="live2d-backdrop-art"></div>
+        <div class="live2d-backdrop-tint"></div>
+      </div>
+      <canvas id="live2dCanvas" class="live2d-canvas" aria-label="艾姬多娜 Live2D 互動模型"></canvas>
+
       <!-- Subtle top/bottom vignette for crisp UI legibility -->
       <div class="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-slate-950/35 to-transparent z-10"></div>
       <div class="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-slate-950/45 via-slate-950/15 to-transparent z-10"></div>
 
-      <!-- Interactive center poke zone for the Shock Easter Egg / Future Outfit Spin -->
+      <!-- Interactive center poke zone for Head/Face Tap & Shock Easter Egg -->
       <button
         id="pokeZone"
         type="button"
         aria-label="輕點艾姬多娜觸發互動反應"
         title="點我一下看看會發生什麼事！"
-        class="absolute left-[22%] right-[22%] top-[20%] bottom-[32%] z-10 cursor-pointer bg-transparent border-0 focus:outline-none"
+        class="absolute left-[22%] right-[22%] top-[18%] bottom-[32%] z-10 cursor-pointer bg-transparent border-0 focus:outline-none"
       ></button>
 
       <!-- Toast notification -->
@@ -79,7 +87,7 @@
           </button>
         </div>
 
-        <!-- Compact Scene Switcher Pill + PWA + AI + Google Auth -->
+        <!-- Compact Scene Switcher Pill + Live2D Toggle + PWA + AI + Google Auth -->
         <div class="flex items-center justify-center gap-1 flex-wrap">
           <div class="inline-flex items-center gap-0.5 rounded-full bg-slate-950/45 backdrop-blur-md px-1.5 py-1 border border-white/20 text-[11px] text-white/90 shadow-md">
             <button type="button" data-scene-mode="auto" class="scene-pill px-2 py-0.5 rounded-full font-medium transition">自動</button>
@@ -88,6 +96,16 @@
             <button type="button" data-scene-mode="night" class="scene-pill px-1.5 py-0.5 rounded-full font-medium transition">夜晚</button>
             <button type="button" data-scene-mode="study" class="scene-pill px-1.5 py-0.5 rounded-full font-medium transition">書房</button>
           </div>
+          <button
+            id="live2dToggleBtn"
+            type="button"
+            aria-pressed="true"
+            title="切換 Live2D 互動模式／靜態情境立繪"
+            class="live2d-toggle-btn inline-flex items-center gap-1 h-7 px-2 rounded-full bg-slate-950/45 hover:bg-slate-900/75 backdrop-blur-md border border-white/25 text-white/90 text-[11px] font-semibold shadow-md transition shrink-0"
+          >
+            <span id="live2dToggleDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            <span>Live2D</span>
+          </button>
           <button
             id="pwaGuideBtn"
             type="button"

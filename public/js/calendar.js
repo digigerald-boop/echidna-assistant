@@ -1,12 +1,15 @@
 // =========================================================
 // Echidna Assistant — Google Calendar Read-Only Module
+// Aggregates primary + all active secondary/shared calendars
 // =========================================================
 (function () {
   'use strict';
 
   const TAIPEI_TZ = 'Asia/Taipei';
   const WEEKDAYS_ZH = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
-  const CALENDAR_API_BASE = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+  const CALENDAR_LIST_API = 'https://www.googleapis.com/calendar/v3/users/me/calendarList?showHidden=false&maxResults=50';
+  const MAX_CALENDARS_TO_SYNC = 15;
+  const HEX_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
 
   const GOOGLE_G_SVG = `
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" style="display:block;width:18px;height:18px;" aria-hidden="true">
@@ -21,6 +24,7 @@
     status: 'idle', // 'idle' | 'loading' | 'ready' | 'needs_auth' | 'error'
     todayEvents: [],
     upcomingEvents: [],
+    syncedCalendars: [],
     lastSyncedAt: 0,
     errorMessage: ''
   };
@@ -80,7 +84,13 @@
     }).format(dt);
   }
 
-  function normalizeEvent(raw, todayKey) {
+  function sanitizeColor(color) {
+    return typeof color === 'string' && HEX_COLOR_RE.test(color.trim())
+      ? color.trim()
+      : '#243b53';
+  }
+
+  function normalizeEvent(raw, todayKey, calendarMeta) {
     const isAllDay = Boolean(raw?.start?.date && !raw?.start?.dateTime);
     const summary = String(raw?.summary || '').trim() || '（無標題行程）';
     const location = String(raw?.location || '').trim();
@@ -91,6 +101,7 @@
     let startDateKey = todayKey;
     let endDateKeyInclusive = todayKey;
     let timeLabel = '全天';
+    let startTimestamp = 0;
 
     if (isAllDay) {
       startDateKey = String(raw.start.date).slice(0, 10);
@@ -98,8 +109,11 @@
       const rawEnd = String(raw?.end?.date || startDateKey).slice(0, 10);
       endDateKeyInclusive = rawEnd > startDateKey ? addDaysToDateKey(rawEnd, -1) : startDateKey;
       timeLabel = '全天';
+      startTimestamp = Date.parse(`${startDateKey}T00:00:00+08:00`) || 0;
     } else if (raw?.start?.dateTime) {
-      startDateKey = getTaipeiDateKey(new Date(raw.start.dateTime));
+      const startDt = new Date(raw.start.dateTime);
+      startDateKey = getTaipeiDateKey(startDt);
+      startTimestamp = startDt.getTime() || 0;
       const startTime = formatTimeHHMM(raw.start.dateTime);
       const endTime = raw?.end?.dateTime ? formatTimeHHMM(raw.end.dateTime) : '';
       endDateKeyInclusive = raw?.end?.dateTime
@@ -110,9 +124,13 @@
 
     const overlapsToday = startDateKey <= todayKey && endDateKeyInclusive >= todayKey;
     const displayDateKey = overlapsToday ? todayKey : startDateKey;
+    const rawStartKey = String(raw?.start?.dateTime || raw?.start?.date || startDateKey);
 
     return {
       id: String(raw?.id || '') || `${startDateKey}-${summary}`,
+      dedupKey: raw?.iCalUID
+        ? `${raw.iCalUID}::${rawStartKey}`
+        : `${calendarMeta.id}::${raw?.id || summary}::${rawStartKey}`,
       summary,
       location,
       htmlLink,
@@ -121,8 +139,26 @@
       startDateKey,
       endDateKeyInclusive,
       displayDateKey,
-      overlapsToday
+      overlapsToday,
+      startTimestamp,
+      calendarId: calendarMeta.id,
+      calendarName: calendarMeta.name,
+      calendarColor: calendarMeta.color,
+      isPrimaryCalendar: calendarMeta.primary
     };
+  }
+
+  function compareEvents(a, b) {
+    if (a.startDateKey !== b.startDateKey) {
+      return a.startDateKey < b.startDateKey ? -1 : 1;
+    }
+    if (a.isAllDay !== b.isAllDay) {
+      return a.isAllDay ? -1 : 1;
+    }
+    if (a.startTimestamp !== b.startTimestamp) {
+      return a.startTimestamp - b.startTimestamp;
+    }
+    return a.summary.localeCompare(b.summary, 'zh-Hant');
   }
 
   function formatSyncClock(ts) {
@@ -135,6 +171,49 @@
     }).format(new Date(ts));
   }
 
+  async function fetchActiveCalendars(cloud) {
+    try {
+      const listData = await cloud.fetchCalendarApi(CALENDAR_LIST_API);
+      const rawItems = Array.isArray(listData?.items) ? listData.items : [];
+      const active = rawItems
+        .filter((cal) => {
+          if (!cal || !cal.id || cal.deleted || cal.hidden) return false;
+          // Include primary, any checked/selected calendar, and any user-owned/writable calendar
+          return (
+            Boolean(cal.primary) ||
+            cal.selected === true ||
+            cal.accessRole === 'owner' ||
+            cal.accessRole === 'writer'
+          );
+        })
+        .sort((a, b) => {
+          if (Boolean(a.primary) !== Boolean(b.primary)) return a.primary ? -1 : 1;
+          if ((a.selected === true) !== (b.selected === true)) return a.selected ? -1 : 1;
+          return String(a.summaryOverride || a.summary || '').localeCompare(
+            String(b.summaryOverride || b.summary || ''),
+            'zh-Hant'
+          );
+        })
+        .slice(0, MAX_CALENDARS_TO_SYNC)
+        .map((cal) => ({
+          id: cal.id,
+          name: String(cal.summaryOverride || cal.summary || '主行事曆').trim(),
+          color: sanitizeColor(cal.backgroundColor),
+          primary: Boolean(cal.primary)
+        }));
+
+      if (active.length > 0) return active;
+    } catch (err) {
+      // Bubble up authentication/permission errors immediately
+      if (err?.code === 'NEEDS_AUTH' || err?.code === 'TOKEN_EXPIRED' || err?.code === 'FORBIDDEN') {
+        throw err;
+      }
+      console.warn('calendarList fallback to primary:', err?.message || err);
+    }
+
+    return [{ id: 'primary', name: '主行事曆', color: '#243b53', primary: true }];
+  }
+
   async function refresh(options = {}) {
     const cloud = window.EchidnaCloud;
     if (!cloud || !cloud.getCurrentUser()) {
@@ -142,6 +221,7 @@
         status: 'idle',
         todayEvents: [],
         upcomingEvents: [],
+        syncedCalendars: [],
         lastSyncedAt: 0,
         errorMessage: ''
       };
@@ -154,6 +234,7 @@
         status: 'needs_auth',
         todayEvents: [],
         upcomingEvents: [],
+        syncedCalendars: [],
         lastSyncedAt: 0,
         errorMessage: ''
       };
@@ -175,18 +256,56 @@
       orderBy: 'startTime',
       timeMin: `${todayKey}T00:00:00+08:00`,
       timeMax: `${endKey}T23:59:59+08:00`,
-      maxResults: '50',
+      maxResults: '100',
       timeZone: TAIPEI_TZ
     });
 
     try {
-      const data = await cloud.fetchCalendarApi(`${CALENDAR_API_BASE}?${params.toString()}`);
-      const items = Array.isArray(data?.items) ? data.items : [];
-      const activeItems = items.filter((ev) => ev && ev.status !== 'cancelled');
-      const normalized = activeItems.map((ev) => normalizeEvent(ev, todayKey));
+      const calendars = await fetchActiveCalendars(cloud);
+      const settled = await Promise.allSettled(
+        calendars.map(async (cal) => {
+          const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cal.id)}/events?${params.toString()}`;
+          const data = await cloud.fetchCalendarApi(url);
+          const items = Array.isArray(data?.items) ? data.items : [];
+          return { cal, items };
+        })
+      );
 
-      const todayEvents = normalized.filter((ev) => ev.overlapsToday);
-      const upcomingEvents = normalized.filter(
+      // If token expired during parallel calls, surface the auth error cleanly
+      const authError = settled.find(
+        (r) =>
+          r.status === 'rejected' &&
+          (r.reason?.code === 'NEEDS_AUTH' || r.reason?.code === 'TOKEN_EXPIRED')
+      );
+      if (authError) {
+        throw authError.reason;
+      }
+
+      const succeeded = settled.filter((r) => r.status === 'fulfilled');
+      if (succeeded.length === 0 && settled.length > 0 && settled[0].status === 'rejected') {
+        throw settled[0].reason;
+      }
+
+      const dedupMap = new Map();
+      const syncedCalendars = [];
+
+      succeeded.forEach(({ value }) => {
+        const { cal, items } = value;
+        syncedCalendars.push(cal);
+        items
+          .filter((ev) => ev && ev.status !== 'cancelled')
+          .forEach((raw) => {
+            const norm = normalizeEvent(raw, todayKey, cal);
+            const existing = dedupMap.get(norm.dedupKey);
+            if (!existing || (norm.isPrimaryCalendar && !existing.isPrimaryCalendar)) {
+              dedupMap.set(norm.dedupKey, norm);
+            }
+          });
+      });
+
+      const allEvents = Array.from(dedupMap.values()).sort(compareEvents);
+      const todayEvents = allEvents.filter((ev) => ev.overlapsToday);
+      const upcomingEvents = allEvents.filter(
         (ev) => !ev.overlapsToday && ev.startDateKey > todayKey && ev.startDateKey <= endKey
       );
 
@@ -194,11 +313,17 @@
         status: 'ready',
         todayEvents,
         upcomingEvents,
+        syncedCalendars,
         lastSyncedAt: Date.now(),
         errorMessage: ''
       };
       emitChange();
-      return { ok: true, todayCount: todayEvents.length, upcomingCount: upcomingEvents.length };
+      return {
+        ok: true,
+        todayCount: todayEvents.length,
+        upcomingCount: upcomingEvents.length,
+        calendarCount: syncedCalendars.length
+      };
     } catch (err) {
       const code = err?.code || '';
       const msg = err instanceof Error ? err.message : String(err);
@@ -207,6 +332,7 @@
         status: needsReauth ? 'needs_auth' : 'error',
         todayEvents: [],
         upcomingEvents: [],
+        syncedCalendars: [],
         lastSyncedAt: 0,
         errorMessage: msg
       };
@@ -229,6 +355,7 @@
         status: 'needs_auth',
         todayEvents: [],
         upcomingEvents: [],
+        syncedCalendars: [],
         lastSyncedAt: 0,
         errorMessage: authRes?.message || 'Google 行事曆授權未完成，請再試一次。'
       };
@@ -244,6 +371,7 @@
       status: 'idle',
       todayEvents: [],
       upcomingEvents: [],
+      syncedCalendars: [],
       lastSyncedAt: 0,
       errorMessage: ''
     };
@@ -274,16 +402,18 @@
     } else {
       const todayItems = state.todayEvents.slice(0, 12).map((ev) => {
         const loc = ev.location ? `（地點：${ev.location}）` : '';
-        return `${ev.timeLabel} ${ev.summary}${loc}`;
+        const calTag = !ev.isPrimaryCalendar && ev.calendarName ? `[${ev.calendarName}] ` : '';
+        return `${calTag}${ev.timeLabel} ${ev.summary}${loc}`;
       });
       lines.push(`今日行程（共 ${state.todayEvents.length} 項）：${todayItems.join('；')}`);
     }
 
     if (state.upcomingEvents.length > 0) {
       const todayKey = getTaipeiDateKey();
-      const nextPreview = state.upcomingEvents.slice(0, 6).map((ev) => {
+      const nextPreview = state.upcomingEvents.slice(0, 8).map((ev) => {
         const dayLabel = formatDateKeyHeader(ev.startDateKey, todayKey);
-        return `${dayLabel} ${ev.timeLabel} ${ev.summary}`;
+        const calTag = !ev.isPrimaryCalendar && ev.calendarName ? `[${ev.calendarName}] ` : '';
+        return `${dayLabel} ${calTag}${ev.timeLabel} ${ev.summary}`;
       });
       lines.push(`未來 7 天重點行程：${nextPreview.join('；')}`);
     }
@@ -303,6 +433,13 @@
   }
 
   function renderEventCard(ev, escapeHtml) {
+    const calBadgeHtml =
+      !ev.isPrimaryCalendar && ev.calendarName
+        ? `<div class="mt-1 inline-flex items-center gap-1 text-[10px] text-slate-500">
+             <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${escapeHtml(ev.calendarColor)}"></span>
+             <span class="truncate max-w-[160px]">${escapeHtml(ev.calendarName)}</span>
+           </div>`
+        : '';
     const locationHtml = ev.location
       ? `<div class="mt-1 flex items-center gap-1 text-[11px] text-slate-500">
            <i data-lucide="map-pin" class="w-3 h-3 shrink-0 text-slate-400"></i>
@@ -323,6 +460,7 @@
         <div class="flex-1 min-w-0">
           <div class="text-xs font-semibold text-slate-800 leading-snug break-words">${escapeHtml(ev.summary)}</div>
           ${locationHtml}
+          ${calBadgeHtml}
         </div>
         ${linkHtml}
       </div>
@@ -393,6 +531,7 @@
     // status === 'ready'
     const todayKey = getTaipeiDateKey();
     const syncTime = formatSyncClock(state.lastSyncedAt);
+    const calCount = state.syncedCalendars.length || 1;
 
     // Group upcoming events by startDateKey
     const groupedUpcoming = new Map();
@@ -430,10 +569,10 @@
 
     return `
       <div class="flex items-center justify-between gap-2">
-        <span class="text-[11px] text-slate-500">
-          ${syncTime ? `已更新於 ${escapeHtml(syncTime)}` : '已連線 Google 行事曆'}
+        <span class="text-[11px] text-slate-500 truncate">
+          已同步 ${calCount} 個行事曆${syncTime ? `・${escapeHtml(syncTime)}` : ''}
         </span>
-        <div class="flex items-center gap-1.5">
+        <div class="flex items-center gap-1.5 shrink-0">
           <button id="calendarRefreshBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#243b53] hover:bg-[#1b2e42] text-white text-[11px] font-semibold transition">
             <i data-lucide="refresh-cw" class="w-3 h-3"></i>重新整理
           </button>

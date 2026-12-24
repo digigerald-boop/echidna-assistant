@@ -14,6 +14,20 @@ const FALLBACK_MODELS = [
   'gemini-helium',
   'gemini-4-hydrogen'
 ];
+const TTS_FALLBACK_MODELS = [
+  'gemini-3.8-flash-lite-tts',
+  'gemini-3.8-flash-tts',
+  'gemini-2.5-flash-preview-tts'
+];
+const ALLOWED_TTS_VOICES = new Set([
+  'Leda',
+  'Vindemiatrix',
+  'Aoede',
+  'Zephyr',
+  'Sulafat',
+  'Despina',
+  'Kore'
+]);
 const MODEL_ID_REGEX = /^[a-zA-Z0-9._-]{1,64}$/;
 const MAX_BODY_BYTES = 256 * 1024;
 
@@ -149,7 +163,9 @@ const MIME_TYPES = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
-  '.ico': 'image/x-icon'
+  '.ico': 'image/x-icon',
+  '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8'
 };
 
 function sendJson(res, statusCode, payload, extraHeaders = {}) {
@@ -224,12 +240,14 @@ function serveStaticFile(res, baseDir, relPath, cacheControl, extraHeaders = {})
 }
 
 function cacheControlForPublicPath(pathname) {
-  if (pathname.startsWith('/images/')) return 'public, max-age=604800';
-  if (pathname.startsWith('/data/')) return 'public, max-age=300';
-  if (pathname.startsWith('/css/') || pathname.startsWith('/js/') || pathname.startsWith('/assets/')) {
-    return 'public, max-age=3600';
+  if (pathname.startsWith('/images/') || pathname.startsWith('/live2d/echidna/parts/')) {
+    return 'public, max-age=604800';
   }
-  return 'public, max-age=3600';
+  if (pathname.startsWith('/data/') || pathname.startsWith('/live2d/')) return 'no-cache';
+  if (pathname.startsWith('/css/') || pathname.startsWith('/js/') || pathname.startsWith('/assets/')) {
+    return 'no-cache';
+  }
+  return 'no-cache';
 }
 
 async function handleApiChat(req, res) {
@@ -399,6 +417,264 @@ async function handleApiChat(req, res) {
   );
 }
 
+function extractPcmFromWav(buf) {
+  if (buf.length >= 44 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WAVE') {
+    let offset = 12;
+    while (offset + 8 <= buf.length) {
+      const id = buf.toString('ascii', offset, offset + 4);
+      const size = buf.readUInt32LE(offset + 4);
+      if (id === 'data') {
+        const end = Math.min(buf.length, offset + 8 + size);
+        return {
+          sampleRate: buf.readUInt32LE(24),
+          numChannels: buf.readUInt16LE(22),
+          bitsPerSample: buf.readUInt16LE(34),
+          pcm: buf.subarray(offset + 8, end)
+        };
+      }
+      offset += 8 + size + (size % 2);
+    }
+  }
+  return null;
+}
+
+function wrapPcmAsWav(pcmBuf, sampleRate = 24000, numChannels = 1, bitsPerSample = 16) {
+  const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+  const blockAlign = numChannels * (bitsPerSample / 8);
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0, 'ascii');
+  header.writeUInt32LE(36 + pcmBuf.length, 4);
+  header.write('WAVE', 8, 'ascii');
+  header.write('fmt ', 12, 'ascii');
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(numChannels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(bitsPerSample, 34);
+  header.write('data', 36, 'ascii');
+  header.writeUInt32LE(pcmBuf.length, 40);
+  return Buffer.concat([header, pcmBuf]);
+}
+
+function extractInlineAudio(jsonRes) {
+  const parts = jsonRes?.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts)) return null;
+  const audioParts = [];
+  for (const part of parts) {
+    const inline = part?.inlineData || part?.inline_data;
+    if (inline && typeof inline.data === 'string' && inline.data.length > 0) {
+      audioParts.push({
+        data: inline.data,
+        mimeType: inline.mimeType || inline.mime_type || 'audio/wav'
+      });
+    }
+  }
+  if (audioParts.length === 0) return null;
+  if (audioParts.length === 1) {
+    return {
+      audioBase64: audioParts[0].data,
+      mimeType: audioParts[0].mimeType
+    };
+  }
+
+  // Merge multi-part WAV or raw PCM audio cleanly
+  const firstMime = String(audioParts[0].mimeType || 'audio/wav').toLowerCase();
+  const buffers = audioParts.map((p) => Buffer.from(p.data, 'base64'));
+  if (firstMime.includes('l16') || firstMime.includes('pcm')) {
+    return {
+      audioBase64: Buffer.concat(buffers).toString('base64'),
+      mimeType: audioParts[0].mimeType
+    };
+  }
+  const parsedWavs = buffers.map(extractPcmFromWav);
+  if (parsedWavs.every(Boolean)) {
+    const mergedPcm = Buffer.concat(parsedWavs.map((w) => w.pcm));
+    const mergedWav = wrapPcmAsWav(
+      mergedPcm,
+      parsedWavs[0].sampleRate || 24000,
+      parsedWavs[0].numChannels || 1,
+      parsedWavs[0].bitsPerSample || 16
+    );
+    return {
+      audioBase64: mergedWav.toString('base64'),
+      mimeType: 'audio/wav'
+    };
+  }
+  return {
+    audioBase64: audioParts[0].data,
+    mimeType: audioParts[0].mimeType
+  };
+}
+
+async function handleApiTts(req, res) {
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    return sendJson(res, 503, {
+      error: 'SERVER_GEMINI_KEY_NOT_CONFIGURED',
+      message: '伺服器尚未設定 GEMINI_API_KEY，將改用本機金鑰或瀏覽器語音。'
+    });
+  }
+
+  const authHeader = req.headers.authorization || '';
+  if (!authHeader.startsWith('Bearer ')) {
+    return sendJson(res, 401, {
+      error: 'UNAUTHENTICATED',
+      message: '請先登入 Google 帳號後再使用雲端語音代理。'
+    });
+  }
+
+  const idToken = authHeader.slice(7).trim();
+  if (!idToken) {
+    return sendJson(res, 401, {
+      error: 'UNAUTHENTICATED',
+      message: '缺少有效的登入憑證。'
+    });
+  }
+
+  try {
+    await verifyFirebaseIdToken(idToken);
+  } catch (_err) {
+    return sendJson(res, 401, {
+      error: 'INVALID_TOKEN',
+      message: '登入憑證已失效，請重新登入後再試。'
+    });
+  }
+
+  let body;
+  try {
+    body = await readJsonBody(req);
+  } catch (err) {
+    return sendJson(res, err.statusCode || 400, {
+      error: 'BAD_REQUEST',
+      message: err.message
+    });
+  }
+
+  const text = typeof body.text === 'string' ? body.text.trim().slice(0, 1000) : '';
+  if (!text) {
+    return sendJson(res, 400, {
+      error: 'INVALID_TEXT',
+      message: '語音文字不可為空。'
+    });
+  }
+
+  const voice = ALLOWED_TTS_VOICES.has(body.voice) ? body.voice : 'Leda';
+  const style = typeof body.style === 'string' ? body.style.trim().slice(0, 300) : '';
+
+  let lastStatus = 502;
+  let lastMessage = 'Gemini 語音模型暫時忙碌';
+
+  for (let i = 0; i < TTS_FALLBACK_MODELS.length; i++) {
+    const candidateModel = TTS_FALLBACK_MODELS[i];
+    const isLegacy25 = candidateModel.startsWith('gemini-2.5-');
+    const payloads = isLegacy25
+      ? [
+          {
+            contents: [{ role: 'user', parts: [{ text }] }],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } }
+              }
+            }
+          }
+        ]
+      : [
+          {
+            contents: [
+              {
+                role: 'user',
+                parts: [
+                  {
+                    text,
+                    ...(style ? { speechMetadata: { style } } : {})
+                  }
+                ]
+              }
+            ],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                languageCode: 'ja-JP',
+                voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } }
+              }
+            }
+          },
+          {
+            contents: [{ role: 'user', parts: [{ text }] }],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } }
+              }
+            }
+          }
+        ];
+
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent`;
+
+    for (let pIdx = 0; pIdx < payloads.length; pIdx++) {
+      try {
+        const upstream = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey
+          },
+          body: JSON.stringify(payloads[pIdx])
+        });
+        const jsonRes = await upstream.json().catch(() => ({}));
+        if (upstream.ok) {
+          const audio = extractInlineAudio(jsonRes);
+          if (audio) {
+            return sendJson(res, 200, {
+              ok: true,
+              usedModel: candidateModel,
+              mimeType: audio.mimeType,
+              audioBase64: audio.audioBase64
+            });
+          }
+          lastStatus = 502;
+          lastMessage = '語音模型未回傳音訊資料';
+          break;
+        }
+        lastStatus = upstream.status;
+        lastMessage = (jsonRes && jsonRes.error && jsonRes.error.message) || `HTTP ${upstream.status}`;
+        // Retry with minimal payload if schema field was rejected on 400
+        if (upstream.status === 400 && pIdx + 1 < payloads.length) {
+          continue;
+        }
+        const isRetryable =
+          [404, 429, 500, 502, 503, 504].includes(upstream.status) ||
+          /high demand|overloaded|unavailable|quota|rate|resource_exhausted|not found/i.test(lastMessage);
+        if (!isRetryable) {
+          return sendJson(
+            res,
+            upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502,
+            { error: 'GEMINI_TTS_ERROR', message: lastMessage }
+          );
+        }
+        break;
+      } catch (err) {
+        lastStatus = 502;
+        lastMessage = err instanceof Error ? err.message : String(err);
+        break;
+      }
+    }
+  }
+
+  return sendJson(
+    res,
+    lastStatus >= 400 && lastStatus < 600 ? lastStatus : 503,
+    {
+      error: 'GEMINI_TTS_UNAVAILABLE',
+      message: lastMessage
+    }
+  );
+}
+
 const server = http.createServer(async (req, res) => {
   const reqUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   const pathname = reqUrl.pathname;
@@ -422,6 +698,10 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'POST' && pathname === '/api/chat') {
     return handleApiChat(req, res);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/tts') {
+    return handleApiTts(req, res);
   }
 
   // Root PWA & HTML endpoints

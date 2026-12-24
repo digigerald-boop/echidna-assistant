@@ -1,0 +1,1590 @@
+{
+  "schema": 2,
+  "modelName": "echidna-nb3-native-rgba",
+  "version": "1.0.0",
+  "headPivot": [
+    576.34,
+    451.74
+  ],
+  "neckPivot": [
+    576.34,
+    479.14
+  ],
+  "eyeLCenter": [
+    608.39,
+    369.86
+  ],
+  "eyeRCenter": [
+    544.39,
+    369.8
+  ],
+  "mouthCenter": [
+    576.36,
+    417.76
+  ],
+  "armSwing": {
+    "in": 0.32,
+    "out": 0.48,
+    "keepInFrame": true
+  },
+  "headRange": {
+    "x": 1.05,
+    "y": 1.05,
+    "z": 1
+  },
+  "hairHang": 0.92,
+  "faceTurn": {
+    "chinHeight": 1.169,
+    "hairModel": "analytic"
+  },
+  "jawMesh": {
+    "dropPx": 7.68,
+    "pivotY": 412.64,
+    "width": 99.37,
+    "bottomY": 444.66
+  },
+  "physics": {
+    "chains": [
+      {
+        "id": "hair_front",
+        "nodes": [
+          {
+            "length": 0.8,
+            "reaction": 0.95,
+            "damping": 6.4,
+            "stiffness": 52,
+            "scale": 1
+          }
+        ],
+        "angle": [
+          {
+            "param": "ParamAngleZ",
+            "weight": 0.48960000000000004
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "weight": 0.1904
+          },
+          {
+            "signal": "gravityX",
+            "weight": 0.48960000000000004
+          },
+          {
+            "signal": "breeze1",
+            "weight": 0.75
+          }
+        ],
+        "move": [
+          {
+            "param": "ParamAngleX",
+            "weight": -6.936000000000001
+          },
+          {
+            "param": "ParamAngleZ",
+            "weight": -10.200000000000001
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "weight": -5.2223999999999995
+          },
+          {
+            "param": "ParamBodyPosX",
+            "weight": -6.375,
+            "clamp": 8
+          },
+          {
+            "signal": "shakeX",
+            "weight": -11.9
+          }
+        ],
+        "springs": "user",
+        "stiffness": 1.15,
+        "damping": 0.9,
+        "intensity": "none",
+        "tuning": "hair",
+        "outputs": [
+          {
+            "param": "ParamHairFront",
+            "node": 0
+          }
+        ]
+      },
+      {
+        "id": "hair_side",
+        "nodes": [
+          {
+            "length": 0.95,
+            "reaction": 1,
+            "damping": 5.5,
+            "stiffness": 46,
+            "scale": 0.85
+          },
+          {
+            "length": 1.25,
+            "reaction": 1.15,
+            "damping": 4.4,
+            "stiffness": 36,
+            "scale": 1.15
+          }
+        ],
+        "angle": [
+          {
+            "param": "ParamAngleZ",
+            "weight": 0.72
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "weight": 0.27999999999999997
+          },
+          {
+            "signal": "gravityX",
+            "weight": 0.72
+          },
+          {
+            "signal": "breeze1",
+            "weight": 1
+          }
+        ],
+        "move": [
+          {
+            "param": "ParamAngleX",
+            "weight": -9.384
+          },
+          {
+            "param": "ParamAngleZ",
+            "weight": -13.799999999999999
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "weight": -7.0656
+          },
+          {
+            "param": "ParamBodyPosX",
+            "weight": -8.625,
+            "clamp": 8
+          },
+          {
+            "signal": "shakeX",
+            "weight": -16.099999999999998
+          }
+        ],
+        "springs": "user",
+        "stiffness": 1.15,
+        "damping": 0.9,
+        "intensity": "none",
+        "tuning": "hair",
+        "outputs": [
+          {
+            "param": "ParamHairSide1",
+            "node": 0
+          },
+          {
+            "param": "ParamHairSide2",
+            "node": 1
+          }
+        ]
+      },
+      {
+        "id": "hair_back",
+        "nodes": [
+          {
+            "length": 1.15,
+            "reaction": 0.92,
+            "damping": 5,
+            "stiffness": 38,
+            "scale": 0.85
+          },
+          {
+            "length": 1.45,
+            "reaction": 1.1,
+            "damping": 4,
+            "stiffness": 30,
+            "scale": 1.15
+          }
+        ],
+        "angle": [
+          {
+            "param": "ParamAngleZ",
+            "weight": 0.6624000000000001
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "weight": 0.2576
+          },
+          {
+            "signal": "gravityX",
+            "weight": 0.6624
+          },
+          {
+            "param": "ParamAngleX",
+            "weight": -0.25
+          },
+          {
+            "signal": "breeze2",
+            "weight": 1
+          }
+        ],
+        "move": [
+          {
+            "param": "ParamAngleX",
+            "weight": -7.752000000000001
+          },
+          {
+            "param": "ParamAngleZ",
+            "weight": -11.4
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "weight": -5.8368
+          },
+          {
+            "param": "ParamBodyPosX",
+            "weight": -7.125,
+            "clamp": 8
+          },
+          {
+            "signal": "shakeX",
+            "weight": -13.299999999999999
+          }
+        ],
+        "springs": "user",
+        "stiffness": 1.15,
+        "damping": 0.9,
+        "intensity": "none",
+        "tuning": "hair",
+        "outputs": [
+          {
+            "param": "ParamHairBack1",
+            "node": 0
+          },
+          {
+            "param": "ParamHairBack2",
+            "node": 1
+          }
+        ]
+      },
+      {
+        "id": "ahoge",
+        "nodes": [
+          {
+            "length": 0.65,
+            "reaction": 1.45,
+            "damping": 3.6,
+            "stiffness": 68,
+            "scale": 1.15
+          }
+        ],
+        "angle": [
+          {
+            "param": "ParamAngleZ",
+            "weight": 0.6120000000000001
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "weight": 0.238
+          },
+          {
+            "signal": "gravityX",
+            "weight": 0.612
+          },
+          {
+            "signal": "breeze1",
+            "weight": 1.6
+          },
+          {
+            "param": "ParamEyeLSmile",
+            "weight": 0.1
+          },
+          {
+            "param": "ParamEyeRSmile",
+            "weight": 0.1
+          },
+          {
+            "param": "ParamEyeStarry",
+            "weight": 0.28
+          }
+        ],
+        "move": [
+          {
+            "param": "ParamAngleX",
+            "weight": -12.959999999999999
+          },
+          {
+            "param": "ParamAngleZ",
+            "weight": -20.52
+          },
+          {
+            "param": "ParamAngleY",
+            "weight": 11.879999999999999
+          },
+          {
+            "param": "ParamBodyPosX",
+            "weight": -9,
+            "clamp": 8
+          },
+          {
+            "param": "ParamBodyPosY",
+            "weight": 6.5,
+            "clamp": 8
+          },
+          {
+            "param": "ParamBodyPosZ",
+            "weight": 3.2,
+            "clamp": 8
+          },
+          {
+            "signal": "shakeX",
+            "weight": -16
+          },
+          {
+            "signal": "shakeY",
+            "weight": 14
+          }
+        ],
+        "springs": "user",
+        "stiffness": 1.15,
+        "damping": 0.9,
+        "intensity": "none",
+        "tuning": "hair",
+        "outputs": [
+          {
+            "param": "ParamAhoge",
+            "node": 0
+          }
+        ]
+      },
+      {
+        "id": "cat_ear",
+        "nodes": [
+          {
+            "length": 0.6,
+            "reaction": 1.25,
+            "damping": 5.4,
+            "stiffness": 88,
+            "scale": 1
+          }
+        ],
+        "angle": [
+          {
+            "param": "ParamBreath",
+            "weight": 0.14
+          },
+          {
+            "signal": "gravityY",
+            "weight": 0.16
+          }
+        ],
+        "move": [
+          {
+            "param": "ParamAngleY",
+            "weight": -21.599999999999998
+          },
+          {
+            "param": "ParamAngleZ",
+            "weight": 8.4,
+            "abs": true
+          },
+          {
+            "param": "ParamBodyPosY",
+            "weight": 7.5,
+            "clamp": 8
+          },
+          {
+            "param": "ParamBodyPosZ",
+            "weight": 3.8,
+            "clamp": 8
+          },
+          {
+            "signal": "shakeY",
+            "weight": 14
+          }
+        ],
+        "springs": "user",
+        "stiffness": 1,
+        "damping": 1,
+        "intensity": "ear",
+        "outputs": [
+          {
+            "param": "ParamCatEarBounce",
+            "node": 0
+          }
+        ]
+      },
+      {
+        "id": "eye_jelly_x",
+        "nodes": [
+          {
+            "length": 0.55,
+            "reaction": 1.35,
+            "damping": 4.2,
+            "stiffness": 95,
+            "scale": 1
+          }
+        ],
+        "angle": [],
+        "move": [
+          {
+            "param": "ParamEyeBallX",
+            "weight": -17.099999999999998
+          },
+          {
+            "param": "ParamAngleX",
+            "weight": -8.64
+          },
+          {
+            "param": "ParamAngleZ",
+            "weight": -9.719999999999999
+          },
+          {
+            "param": "ParamBodyPosX",
+            "weight": -5,
+            "clamp": 8
+          },
+          {
+            "signal": "shakeX",
+            "weight": -12
+          }
+        ],
+        "springs": "fixed",
+        "stiffness": 1,
+        "damping": 0.85,
+        "intensity": "jelly",
+        "outputs": [
+          {
+            "param": "ParamEyeJellyX",
+            "node": 0
+          }
+        ]
+      },
+      {
+        "id": "eye_jelly_y",
+        "nodes": [
+          {
+            "length": 0.55,
+            "reaction": 1.45,
+            "damping": 4,
+            "stiffness": 98,
+            "scale": 1
+          }
+        ],
+        "angle": [],
+        "move": [
+          {
+            "param": "ParamEyeBallY",
+            "weight": -17.099999999999998
+          },
+          {
+            "param": "ParamAngleY",
+            "weight": 9.719999999999999
+          },
+          {
+            "param": "ParamEyeLOpen",
+            "weight": 6.1875
+          },
+          {
+            "param": "ParamEyeROpen",
+            "weight": 6.1875
+          },
+          {
+            "param": "ParamBodyPosY",
+            "weight": 4.5,
+            "clamp": 8
+          },
+          {
+            "param": "ParamBodyPosZ",
+            "weight": 2.2,
+            "clamp": 8
+          },
+          {
+            "signal": "shakeY",
+            "weight": 12
+          }
+        ],
+        "springs": "fixed",
+        "stiffness": 1,
+        "damping": 0.85,
+        "intensity": "jelly",
+        "outputs": [
+          {
+            "param": "ParamEyeJellyY",
+            "node": 0
+          }
+        ]
+      },
+      {
+        "id": "lash_wiggle",
+        "nodes": [
+          {
+            "length": 0.45,
+            "reaction": 1.5,
+            "damping": 5.8,
+            "stiffness": 120,
+            "scale": 1
+          }
+        ],
+        "angle": [],
+        "move": [
+          {
+            "param": "ParamEyeLOpen",
+            "weight": 7.199999999999999
+          },
+          {
+            "param": "ParamEyeROpen",
+            "weight": 7.199999999999999
+          },
+          {
+            "param": "ParamAngleZ",
+            "weight": -8.639999999999999
+          }
+        ],
+        "springs": "fixed",
+        "stiffness": 1,
+        "damping": 1,
+        "intensity": "jelly",
+        "outputs": [
+          {
+            "param": "ParamLashWiggle",
+            "node": 0
+          }
+        ]
+      },
+      {
+        "id": "skirt",
+        "nodes": [
+          {
+            "length": 1.45,
+            "reaction": 0.95,
+            "damping": 4.3,
+            "stiffness": 32,
+            "scale": 1.05
+          },
+          {
+            "length": 1.85,
+            "reaction": 1.15,
+            "damping": 3.4,
+            "stiffness": 24,
+            "scale": 1.2
+          }
+        ],
+        "angle": [
+          {
+            "param": "ParamBodyAngleZ",
+            "weight": 0.52
+          },
+          {
+            "param": "ParamBodyAngleX",
+            "weight": -0.25
+          },
+          {
+            "signal": "gravityX",
+            "weight": 0.68
+          },
+          {
+            "signal": "breeze2",
+            "weight": 0.65
+          }
+        ],
+        "move": [
+          {
+            "param": "ParamBodyAngleX",
+            "weight": -11.34
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "weight": -11.879999999999999
+          },
+          {
+            "param": "ParamAngleX",
+            "weight": -4.32
+          },
+          {
+            "param": "ParamBodyPosX",
+            "weight": -9.5,
+            "clamp": 8
+          },
+          {
+            "signal": "shakeX",
+            "weight": -16
+          }
+        ],
+        "springs": "user",
+        "stiffness": 0.72,
+        "damping": 1.15,
+        "intensity": "cloth",
+        "outputs": [
+          {
+            "param": "ParamSkirtSway",
+            "node": 0
+          },
+          {
+            "param": "ParamSkirtSway2",
+            "node": 1
+          }
+        ]
+      },
+      {
+        "id": "ribbon",
+        "nodes": [
+          {
+            "length": 1.1,
+            "reaction": 1.15,
+            "damping": 3.8,
+            "stiffness": 34,
+            "scale": 0.85
+          },
+          {
+            "length": 1.4,
+            "reaction": 1.35,
+            "damping": 3.1,
+            "stiffness": 26,
+            "scale": 1.2
+          }
+        ],
+        "angle": [
+          {
+            "param": "ParamBodyAngleZ",
+            "weight": 0.598
+          },
+          {
+            "param": "ParamBodyAngleX",
+            "weight": -0.2875
+          },
+          {
+            "signal": "gravityX",
+            "weight": 0.782
+          },
+          {
+            "signal": "breeze1",
+            "weight": 1.25
+          }
+        ],
+        "move": [
+          {
+            "param": "ParamBodyAngleX",
+            "weight": -14.9688
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "weight": -15.6816
+          },
+          {
+            "param": "ParamAngleX",
+            "weight": -5.702400000000001
+          },
+          {
+            "param": "ParamBodyPosX",
+            "weight": -12.540000000000001,
+            "clamp": 8
+          },
+          {
+            "signal": "shakeX",
+            "weight": -21.12
+          }
+        ],
+        "springs": "user",
+        "stiffness": 0.68,
+        "damping": 1.058,
+        "intensity": "cloth",
+        "outputs": [
+          {
+            "param": "ParamRibbonSway",
+            "node": 1
+          }
+        ]
+      },
+      {
+        "id": "tail",
+        "nodes": [
+          {
+            "length": 1.05,
+            "reaction": 0.9,
+            "damping": 3.4,
+            "stiffness": 28,
+            "scale": 0.85
+          },
+          {
+            "length": 1.35,
+            "reaction": 1.15,
+            "damping": 2.8,
+            "stiffness": 22,
+            "scale": 1.05
+          },
+          {
+            "length": 1.65,
+            "reaction": 1.35,
+            "damping": 2.3,
+            "stiffness": 17,
+            "scale": 1.2
+          }
+        ],
+        "angle": [
+          {
+            "param": "ParamBodyAngleZ",
+            "weight": 0.48
+          },
+          {
+            "param": "ParamBodyAngleX",
+            "weight": -0.25
+          },
+          {
+            "signal": "gravityX",
+            "weight": 0.65
+          },
+          {
+            "signal": "aquatic",
+            "weight": 1
+          }
+        ],
+        "move": [
+          {
+            "param": "ParamBodyAngleX",
+            "weight": -11.52
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "weight": -9.984
+          },
+          {
+            "param": "ParamBodyPosX",
+            "weight": -8.5,
+            "clamp": 8
+          },
+          {
+            "signal": "shakeX",
+            "weight": -14
+          }
+        ],
+        "springs": "user",
+        "stiffness": 0.78,
+        "damping": 0.82,
+        "intensity": "cloth",
+        "outputs": [
+          {
+            "param": "ParamTailSway",
+            "node": 2,
+            "clamp": 1.2
+          }
+        ]
+      },
+      {
+        "id": "head_pendant",
+        "nodes": [
+          {
+            "length": 0.85,
+            "reaction": 1,
+            "damping": 4.6,
+            "stiffness": 52,
+            "scale": 0.9
+          }
+        ],
+        "angle": [
+          {
+            "signal": "gravityX",
+            "weight": 0.72
+          }
+        ],
+        "move": [
+          {
+            "param": "ParamAngleX",
+            "weight": -9.384
+          },
+          {
+            "param": "ParamAngleZ",
+            "weight": -13.799999999999999
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "weight": -7.0656
+          },
+          {
+            "param": "ParamBodyPosX",
+            "weight": -8.625,
+            "clamp": 8
+          },
+          {
+            "signal": "shakeX",
+            "weight": -16.099999999999998
+          }
+        ],
+        "springs": "user",
+        "stiffness": 1,
+        "damping": 1,
+        "intensity": "none",
+        "tuning": "hair",
+        "outputs": [
+          {
+            "param": "ParamHeadPendant",
+            "node": 0
+          }
+        ]
+      }
+    ],
+    "fps": 60
+  },
+  "canvasWidth": 1152,
+  "canvasHeight": 1536,
+  "parts": [
+    {
+      "id": "back_hair",
+      "name": "Back Hair",
+      "nameZh": "后发",
+      "group": "hair",
+      "zIndex": 0,
+      "pivot": [
+        576.34,
+        305.9
+      ],
+      "meshCols": 16,
+      "meshRows": 14,
+      "src": "./parts/back_hair.png",
+      "bounds": {
+        "x": 296.47,
+        "y": 239,
+        "w": 513.06,
+        "h": 951
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "arm_R",
+      "name": "Right Arm",
+      "nameZh": "右臂",
+      "group": "body",
+      "zIndex": 1,
+      "pivot": [
+        495.51,
+        494.28
+      ],
+      "meshCols": 10,
+      "meshRows": 14,
+      "src": "./parts/arm_R.png",
+      "bounds": {
+        "x": 324.47,
+        "y": 473,
+        "w": 193.02,
+        "h": 458
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "arm_L",
+      "name": "Left Arm",
+      "nameZh": "左臂",
+      "group": "body",
+      "zIndex": 2,
+      "pivot": [
+        657.17,
+        494.97
+      ],
+      "meshCols": 10,
+      "meshRows": 14,
+      "src": "./parts/arm_L.png",
+      "bounds": {
+        "x": 635.51,
+        "y": 474,
+        "w": 192.02,
+        "h": 457
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "body_inner",
+      "name": "Body Inner",
+      "nameZh": "身体与礼服上身",
+      "group": "body",
+      "zIndex": 3,
+      "pivot": [
+        576.34,
+        733.35
+      ],
+      "meshCols": 16,
+      "meshRows": 36,
+      "src": "./parts/body_inner.png",
+      "bounds": {
+        "x": 401.48,
+        "y": 400,
+        "w": 349.04,
+        "h": 1100
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "neck_shadow",
+      "name": "Neck Shadow",
+      "nameZh": "颈部阴影",
+      "group": "body",
+      "zIndex": 4,
+      "pivot": [
+        576.34,
+        479.14
+      ],
+      "meshCols": 6,
+      "meshRows": 4,
+      "src": "./parts/neck_shadow.png",
+      "bounds": {
+        "x": 542.41,
+        "y": 423.78,
+        "w": 68.1,
+        "h": 41.31
+      },
+      "visible": true,
+      "opacity": 1,
+      "clipBy": "body_inner"
+    },
+    {
+      "id": "skirt_pleated",
+      "name": "Gothic Gown Skirt",
+      "nameZh": "哥特长裙摆",
+      "group": "body",
+      "zIndex": 5,
+      "pivot": [
+        576.34,
+        723.07
+      ],
+      "meshCols": 16,
+      "meshRows": 16,
+      "src": "./parts/skirt_pleated.png",
+      "bounds": {
+        "x": 307.47,
+        "y": 704,
+        "w": 539.06,
+        "h": 765
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "face_base",
+      "name": "Face Base",
+      "nameZh": "脸部底图",
+      "group": "head",
+      "zIndex": 6,
+      "pivot": [
+        576.34,
+        451.74
+      ],
+      "meshCols": 14,
+      "meshRows": 14,
+      "src": "./parts/face_base.png",
+      "bounds": {
+        "x": 507.45,
+        "y": 257.16,
+        "w": 138.02,
+        "h": 187.5
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "nose",
+      "name": "Nose",
+      "nameZh": "鼻子",
+      "group": "face",
+      "zIndex": 7,
+      "pivot": [
+        576.54,
+        394.94
+      ],
+      "meshCols": 2,
+      "meshRows": 2,
+      "src": "./parts/nose.png",
+      "bounds": {
+        "x": 570.97,
+        "y": 386.93,
+        "w": 11.02,
+        "h": 13.65
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "eye_R_sclera",
+      "name": "Right Sclera",
+      "nameZh": "右眼白",
+      "group": "face",
+      "zIndex": 8,
+      "pivot": [
+        544.39,
+        369.8
+      ],
+      "meshCols": 8,
+      "meshRows": 4,
+      "src": "./parts/eye_R_sclera.png",
+      "bounds": {
+        "x": 526.66,
+        "y": 361.3,
+        "w": 32.33,
+        "h": 19.16
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "eye_L_sclera",
+      "name": "Left Sclera",
+      "nameZh": "左眼白",
+      "group": "face",
+      "zIndex": 9,
+      "pivot": [
+        608.39,
+        369.86
+      ],
+      "meshCols": 8,
+      "meshRows": 4,
+      "src": "./parts/eye_L_sclera.png",
+      "bounds": {
+        "x": 594.44,
+        "y": 361.3,
+        "w": 31.13,
+        "h": 19.16
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "eye_R_iris",
+      "name": "Right Iris",
+      "nameZh": "右虹膜",
+      "group": "face",
+      "zIndex": 10,
+      "pivot": [
+        544.39,
+        369.8
+      ],
+      "meshCols": 6,
+      "meshRows": 6,
+      "src": "./parts/eye_R_iris.png",
+      "bounds": {
+        "x": 533.61,
+        "y": 358.43,
+        "w": 21.31,
+        "h": 22.75
+      },
+      "visible": true,
+      "opacity": 1,
+      "clipBy": "eye_R_sclera"
+    },
+    {
+      "id": "eye_L_iris",
+      "name": "Left Iris",
+      "nameZh": "左虹膜",
+      "group": "face",
+      "zIndex": 11,
+      "pivot": [
+        608.39,
+        369.86
+      ],
+      "meshCols": 6,
+      "meshRows": 6,
+      "src": "./parts/eye_L_iris.png",
+      "bounds": {
+        "x": 597.79,
+        "y": 358.43,
+        "w": 21.08,
+        "h": 22.75
+      },
+      "visible": true,
+      "opacity": 1,
+      "clipBy": "eye_L_sclera"
+    },
+    {
+      "id": "eye_R_highlight_main",
+      "name": "Right Eye Highlight",
+      "nameZh": "右眼高光",
+      "group": "face",
+      "zIndex": 12,
+      "pivot": [
+        544.39,
+        369.8
+      ],
+      "meshCols": 4,
+      "meshRows": 4,
+      "src": "./parts/eye_R_highlight_main.png",
+      "bounds": {
+        "x": 542.95,
+        "y": 366.57,
+        "w": 3.35,
+        "h": 3.83
+      },
+      "visible": true,
+      "opacity": 1,
+      "clipBy": "eye_R_sclera"
+    },
+    {
+      "id": "eye_L_highlight_main",
+      "name": "Left Eye Highlight",
+      "nameZh": "左眼高光",
+      "group": "face",
+      "zIndex": 13,
+      "pivot": [
+        608.39,
+        369.86
+      ],
+      "meshCols": 4,
+      "meshRows": 4,
+      "src": "./parts/eye_L_highlight_main.png",
+      "bounds": {
+        "x": 606.42,
+        "y": 366.81,
+        "w": 3.35,
+        "h": 3.83
+      },
+      "visible": true,
+      "opacity": 1,
+      "clipBy": "eye_L_sclera"
+    },
+    {
+      "id": "eye_R_starry",
+      "name": "Right Starry Eye",
+      "nameZh": "右星星眼",
+      "group": "face",
+      "zIndex": 14,
+      "pivot": [
+        544.39,
+        369.8
+      ],
+      "meshCols": 4,
+      "meshRows": 4,
+      "src": "./parts/eye_R_starry.png",
+      "bounds": {
+        "x": 537.92,
+        "y": 363.69,
+        "w": 11.97,
+        "h": 12.45
+      },
+      "visible": true,
+      "opacity": 1,
+      "clipBy": "eye_R_sclera"
+    },
+    {
+      "id": "eye_L_starry",
+      "name": "Left Starry Eye",
+      "nameZh": "左星星眼",
+      "group": "face",
+      "zIndex": 15,
+      "pivot": [
+        608.39,
+        369.86
+      ],
+      "meshCols": 4,
+      "meshRows": 4,
+      "src": "./parts/eye_L_starry.png",
+      "bounds": {
+        "x": 601.87,
+        "y": 363.69,
+        "w": 11.97,
+        "h": 12.45
+      },
+      "visible": true,
+      "opacity": 1,
+      "clipBy": "eye_L_sclera"
+    },
+    {
+      "id": "eye_R_lashes_lower",
+      "name": "Right Lower Lashes",
+      "nameZh": "右下睫毛",
+      "group": "face",
+      "zIndex": 16,
+      "pivot": [
+        544.39,
+        369.8
+      ],
+      "meshCols": 6,
+      "meshRows": 2,
+      "src": "./parts/eye_R_lashes_lower.png",
+      "bounds": {
+        "x": 531.93,
+        "y": 377.11,
+        "w": 21.31,
+        "h": 5.03
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "eye_L_lashes_lower",
+      "name": "Left Lower Lashes",
+      "nameZh": "左下睫毛",
+      "group": "face",
+      "zIndex": 17,
+      "pivot": [
+        608.39,
+        369.86
+      ],
+      "meshCols": 6,
+      "meshRows": 2,
+      "src": "./parts/eye_L_lashes_lower.png",
+      "bounds": {
+        "x": 599.71,
+        "y": 377.11,
+        "w": 21.31,
+        "h": 4.79
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "eye_R_lashes_upper",
+      "name": "Right Upper Lashes",
+      "nameZh": "右上睫毛",
+      "group": "face",
+      "zIndex": 18,
+      "pivot": [
+        544.39,
+        369.8
+      ],
+      "meshCols": 8,
+      "meshRows": 4,
+      "src": "./parts/eye_R_lashes_upper.png",
+      "bounds": {
+        "x": 519.48,
+        "y": 352.92,
+        "w": 42.87,
+        "h": 23.47
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "eye_L_lashes_upper",
+      "name": "Left Upper Lashes",
+      "nameZh": "左上睫毛",
+      "group": "face",
+      "zIndex": 19,
+      "pivot": [
+        608.39,
+        369.86
+      ],
+      "meshCols": 8,
+      "meshRows": 4,
+      "src": "./parts/eye_L_lashes_upper.png",
+      "bounds": {
+        "x": 590.37,
+        "y": 353.16,
+        "w": 42.87,
+        "h": 22.75
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "eye_R_closed",
+      "name": "Right Closed Eye",
+      "nameZh": "右闭眼",
+      "group": "face",
+      "zIndex": 20,
+      "pivot": [
+        544.39,
+        369.8
+      ],
+      "meshCols": 8,
+      "meshRows": 4,
+      "src": "./parts/eye_R_closed.png",
+      "bounds": {
+        "x": 519.48,
+        "y": 352.68,
+        "w": 41.67,
+        "h": 17.24
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "eye_L_closed",
+      "name": "Left Closed Eye",
+      "nameZh": "左闭眼",
+      "group": "face",
+      "zIndex": 21,
+      "pivot": [
+        608.39,
+        369.86
+      ],
+      "meshCols": 8,
+      "meshRows": 4,
+      "src": "./parts/eye_L_closed.png",
+      "bounds": {
+        "x": 591.57,
+        "y": 352.92,
+        "w": 41.67,
+        "h": 17
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "mouth_cavity",
+      "name": "Mouth Cavity",
+      "nameZh": "口腔内部",
+      "group": "face",
+      "zIndex": 22,
+      "pivot": [
+        576.36,
+        417.76
+      ],
+      "meshCols": 8,
+      "meshRows": 6,
+      "src": "./parts/mouth_cavity.png",
+      "bounds": {
+        "x": 560.12,
+        "y": 408.34,
+        "w": 32.23,
+        "h": 19.07
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "mouth_tongue",
+      "name": "Mouth Tongue",
+      "nameZh": "舌头",
+      "group": "face",
+      "zIndex": 23,
+      "pivot": [
+        576.36,
+        417.76
+      ],
+      "meshCols": 6,
+      "meshRows": 4,
+      "src": "./parts/mouth_tongue.png",
+      "bounds": {
+        "x": 561.48,
+        "y": 414.24,
+        "w": 29.96,
+        "h": 19.52
+      },
+      "visible": true,
+      "opacity": 1,
+      "clipBy": "mouth_cavity"
+    },
+    {
+      "id": "mouth_teeth",
+      "name": "Mouth Teeth",
+      "nameZh": "上排牙齿",
+      "group": "face",
+      "zIndex": 24,
+      "pivot": [
+        576.36,
+        417.76
+      ],
+      "meshCols": 6,
+      "meshRows": 2,
+      "src": "./parts/mouth_teeth.png",
+      "bounds": {
+        "x": 559.66,
+        "y": 406.07,
+        "w": 33.6,
+        "h": 8.63
+      },
+      "visible": true,
+      "opacity": 1,
+      "clipBy": "mouth_cavity"
+    },
+    {
+      "id": "mouth_lip_open",
+      "name": "Open Mouth Outline",
+      "nameZh": "张嘴唇线",
+      "group": "face",
+      "zIndex": 25,
+      "pivot": [
+        576.36,
+        417.76
+      ],
+      "meshCols": 8,
+      "meshRows": 6,
+      "src": "./parts/mouth_lip_open.png",
+      "bounds": {
+        "x": 560.12,
+        "y": 408.8,
+        "w": 32.23,
+        "h": 18.61
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "mouth_pout",
+      "name": "Pout Mouth",
+      "nameZh": "嘟嘴",
+      "group": "face",
+      "zIndex": 26,
+      "pivot": [
+        576.36,
+        417.76
+      ],
+      "meshCols": 6,
+      "meshRows": 4,
+      "src": "./parts/mouth_pout.png",
+      "bounds": {
+        "x": 569.2,
+        "y": 412.88,
+        "w": 14.98,
+        "h": 12.71
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "mouth_closed",
+      "name": "Closed Mouth",
+      "nameZh": "闭嘴微笑",
+      "group": "face",
+      "zIndex": 27,
+      "pivot": [
+        576.36,
+        417.76
+      ],
+      "meshCols": 8,
+      "meshRows": 4,
+      "src": "./parts/mouth_closed.png",
+      "bounds": {
+        "x": 562.59,
+        "y": 415.43,
+        "w": 27.54,
+        "h": 4.79
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "brow_R",
+      "name": "Right Brow",
+      "nameZh": "右眉",
+      "group": "face",
+      "zIndex": 28,
+      "pivot": [
+        543.43,
+        347.41
+      ],
+      "meshCols": 8,
+      "meshRows": 2,
+      "src": "./parts/brow_R.png",
+      "bounds": {
+        "x": 520.92,
+        "y": 343.1,
+        "w": 45.02,
+        "h": 8.62
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "brow_L",
+      "name": "Left Brow",
+      "nameZh": "左眉",
+      "group": "face",
+      "zIndex": 29,
+      "pivot": [
+        608.39,
+        348.37
+      ],
+      "meshCols": 8,
+      "meshRows": 2,
+      "src": "./parts/brow_L.png",
+      "bounds": {
+        "x": 585.1,
+        "y": 343.1,
+        "w": 46.7,
+        "h": 10.54
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "hair_side_R",
+      "name": "Right Side Hair",
+      "nameZh": "右鬓长发",
+      "group": "hair",
+      "zIndex": 30,
+      "pivot": [
+        546.03,
+        270.29
+      ],
+      "meshCols": 10,
+      "meshRows": 14,
+      "src": "./parts/hair_side_R.png",
+      "bounds": {
+        "x": 492.49,
+        "y": 307,
+        "w": 59.01,
+        "h": 294
+      },
+      "visible": true,
+      "opacity": 1,
+      "hairMode": "hang"
+    },
+    {
+      "id": "hair_side_L",
+      "name": "Left Side Hair",
+      "nameZh": "左鬓长发",
+      "group": "hair",
+      "zIndex": 31,
+      "pivot": [
+        606.41,
+        269.6
+      ],
+      "meshCols": 10,
+      "meshRows": 14,
+      "src": "./parts/hair_side_L.png",
+      "bounds": {
+        "x": 599.51,
+        "y": 307,
+        "w": 60.01,
+        "h": 294
+      },
+      "visible": true,
+      "opacity": 1,
+      "hairMode": "hang"
+    },
+    {
+      "id": "hair_bangs",
+      "name": "Front Bangs",
+      "nameZh": "前刘海",
+      "group": "hair",
+      "zIndex": 32,
+      "pivot": [
+        576.34,
+        255.9
+      ],
+      "meshCols": 14,
+      "meshRows": 12,
+      "src": "./parts/hair_bangs.png",
+      "bounds": {
+        "x": 483.49,
+        "y": 238,
+        "w": 185.02,
+        "h": 173
+      },
+      "visible": true,
+      "opacity": 1,
+      "hairMode": "hang"
+    },
+    {
+      "id": "butterfly_L",
+      "name": "Butterfly Hairpin",
+      "nameZh": "绿蝶发饰",
+      "group": "accessory",
+      "zIndex": 33,
+      "pivot": [
+        645.53,
+        323.21
+      ],
+      "meshCols": 6,
+      "meshRows": 6,
+      "src": "./parts/butterfly_L.png",
+      "bounds": {
+        "x": 636.51,
+        "y": 263,
+        "w": 41,
+        "h": 105
+      },
+      "visible": true,
+      "opacity": 1,
+      "role": "butterfly",
+      "side": "L"
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "id": "gothic_maid",
+  "name": "經典哥德女僕",
+  "parts": {
+    "arm_R": {
+      "src": "/live2d/echidna/skins/gothic_maid/arm_R.png",
+      "bounds": {
+        "x": 315,
+        "y": 473,
+        "w": 202,
+        "h": 465
+      }
+    },
+    "arm_L": {
+      "src": "/live2d/echidna/skins/gothic_maid/arm_L.png",
+      "bounds": {
+        "x": 635,
+        "y": 473,
+        "w": 202,
+        "h": 465
+      }
+    },
+    "body_inner": {
+      "src": "/live2d/echidna/skins/gothic_maid/body_inner.png",
+      "bounds": {
+        "x": 401.48,
+        "y": 400,
+        "w": 349.04,
+        "h": 1100
+      }
+    },
+    "neck_shadow": {
+      "src": "/live2d/echidna/skins/gothic_maid/neck_shadow.png"
+    },
+    "skirt_pleated": {
+      "src": "/live2d/echidna/skins/gothic_maid/skirt_pleated.png",
+      "bounds": {
+        "x": 248,
+        "y": 700,
+        "w": 656,
+        "h": 712
+      }
+    }
+  }
+}

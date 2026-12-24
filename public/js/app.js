@@ -399,14 +399,22 @@
   async function ensureLive2DControllerLoaded() {
     if (window.EchidnaLive2D) return window.EchidnaLive2D;
     try {
-      await import('/js/live2d-controller.js?v=20261224l');
+      await import('/js/live2d-controller.js?v=20261224m');
     } catch (err) {
       console.warn('Dynamic Live2D controller import failed:', err);
     }
     return window.EchidnaLive2D || null;
   }
 
-  async function enableLive2DMode({ silent = false } = {}) {
+  function isLive2DSupportedOutfit(outfitId) {
+    if (!outfitId || outfitId === 'default') return true;
+    if (window.EchidnaLive2D && typeof window.EchidnaLive2D.hasOutfit === 'function') {
+      return window.EchidnaLive2D.hasOutfit(outfitId);
+    }
+    return outfitId === 'gothic_maid' || outfitId === 'sakura_school';
+  }
+
+  async function enableLive2DMode({ silent = false, outfitId = null } = {}) {
     const l2d = await ensureLive2DControllerLoaded();
     if (!l2d) {
       live2dActive = false;
@@ -422,8 +430,12 @@
       return false;
     }
     live2dSupported = true;
+    const targetOutfit = outfitId || (activeWardrobeId && isLive2DSupportedOutfit(activeWardrobeId) ? activeWardrobeId : 'default');
 
     if (l2d.isReady()) {
+      if (typeof l2d.switchOutfit === 'function' && l2d.getCurrentOutfit() !== targetOutfit) {
+        await l2d.switchOutfit(targetOutfit);
+      }
       live2dActive = true;
       l2d.setEnabled(true);
       l2d.setSceneMood(getEffectiveScene());
@@ -432,7 +444,12 @@
       return true;
     }
 
-    if (live2dInitializing) return false;
+    if (live2dInitializing) {
+      if (typeof l2d.switchOutfit === 'function') {
+        l2d.switchOutfit(targetOutfit).catch(() => {});
+      }
+      return false;
+    }
     live2dInitializing = true;
     try {
       const canvas = document.getElementById('live2dCanvas');
@@ -441,6 +458,7 @@
       const ok = await l2d.init({
         canvas,
         stageEl,
+        initialOutfitId: targetOutfit,
         onReady: () => {
           l2d.setSceneMood(getEffectiveScene());
           syncLive2DActionDockUI();
@@ -458,6 +476,9 @@
         }
       });
       if (ok && live2dPreferred) {
+        if (typeof l2d.switchOutfit === 'function' && l2d.getCurrentOutfit() !== targetOutfit) {
+          await l2d.switchOutfit(targetOutfit);
+        }
         live2dActive = true;
         l2d.setEnabled(true);
         l2d.setSceneMood(getEffectiveScene());
@@ -672,7 +693,9 @@
     grid.innerHTML = items
       .map((item) => {
         const selected = Boolean(activeWardrobeId && item.id === activeWardrobeId);
-        const weekendTag = item.weekendBadge
+        const topTag = item.live2dSkin
+          ? '<span class="wardrobe-item-tag is-live2d">Live2D</span>'
+          : item.weekendBadge
           ? '<span class="wardrobe-item-tag">週末彩蛋</span>'
           : '';
         return `
@@ -691,7 +714,7 @@
               decoding="async"
               class="wardrobe-item-img"
             />
-            ${weekendTag}
+            ${topTag}
             <span class="wardrobe-item-badge ${selected ? '' : 'hidden'}">使用中</span>
             <div class="wardrobe-item-caption">
               <div class="wardrobe-item-name">${escapeHtml(item.name)}</div>
@@ -747,8 +770,25 @@
     isShocked = false;
     cancelShockRecovery();
 
-    // Pause Live2D foreground while showcasing the selected Wardrobe outfit illustration
-    if (live2dActive) {
+    const useLive2DSkin = Boolean(live2dSupported && isLive2DSupportedOutfit(item.id));
+    let switchedLive2D = false;
+
+    if (useLive2DSkin) {
+      // Keep the current time-slot animated MP4 backdrop alive behind the Live2D skin
+      const sceneTarget = getEffectiveScene();
+      const sceneOutfits = window.EchidnaWardrobe.getOutfits();
+      const sceneOutfit =
+        sceneOutfits.find((o) => !o.isEasterEgg && o.timeSlot === sceneTarget) || sceneOutfits[0];
+      syncLive2DBackdrop(sceneTarget, sceneOutfit);
+
+      live2dPreferred = true;
+      saveLive2DPreference(true);
+      switchedLive2D = await enableLive2DMode({ silent: true, outfitId: item.id });
+      if (switchedLive2D && window.EchidnaLive2D && window.EchidnaLive2D.isReady()) {
+        window.EchidnaLive2D.triggerExpression('smile', 2600, 0.48);
+      }
+    } else if (live2dActive) {
+      // Smoothly switch to static exhibition mode for the remaining 7 non-rigged outfits
       disableLive2DMode({ silent: true });
     }
 
@@ -758,10 +798,12 @@
       statusTag.className = 'text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-400/25 text-emerald-100 font-semibold';
     }
 
-    document.querySelectorAll('.scene-pill').forEach((btn) => {
-      btn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm');
-      btn.classList.add('text-white/85', 'hover:bg-white/15');
-    });
+    if (!switchedLive2D) {
+      document.querySelectorAll('.scene-pill').forEach((btn) => {
+        btn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm');
+        btn.classList.add('text-white/85', 'hover:bg-white/15');
+      });
+    }
 
     if (updateQuote && item.quote) {
       hasUserSwitchedDialogue = true;
@@ -771,7 +813,7 @@
       const counterEl = document.getElementById('lineCounter');
       if (jpEl) jpEl.textContent = item.quote.jp || '';
       if (zhEl) zhEl.textContent = item.quote.zh || '';
-      if (counterEl) counterEl.textContent = '更衣室';
+      if (counterEl) counterEl.textContent = switchedLive2D ? 'Live2D' : '更衣室';
       if (speak && aiConfig.autoSpeak && !isMuted) {
         playCurrentVoice(item.quote.jp);
       } else {
@@ -784,12 +826,12 @@
       syncStateToCloud(true);
     }
     if (!silent) {
-      showToast(`已換裝：${item.name}`);
+      showToast(switchedLive2D ? `已換裝（Live2D）：${item.name}` : `已換裝：${item.name}`);
     }
     return item;
   }
 
-  function restoreAutoHomeMode({ persist = true, syncCloud = true, refreshDialogue = true, silent = false } = {}) {
+  async function restoreAutoHomeMode({ persist = true, syncCloud = true, refreshDialogue = true, silent = false } = {}) {
     activeWardrobeId = null;
     if (window.EchidnaWardrobe) {
       window.EchidnaWardrobe.clearWardrobeSelection({ persist });
@@ -800,14 +842,16 @@
     updateSceneVisuals(refreshDialogue);
     updateWardrobeIndicatorUI();
 
-    if (live2dPreferred && window.EchidnaLive2D && window.EchidnaLive2D.isSupported()) {
-      enableLive2DMode({ silent: true });
+    if (live2dSupported && window.EchidnaLive2D && window.EchidnaLive2D.isSupported()) {
+      live2dPreferred = true;
+      saveLive2DPreference(true);
+      await enableLive2DMode({ silent: true, outfitId: 'default' });
     }
     if (syncCloud) {
       syncStateToCloud(true);
     }
     if (!silent) {
-      showToast('已恢復首頁自動時段模式');
+      showToast('已恢復預設造型（Live2D 自動時段）');
     }
   }
 
@@ -823,7 +867,26 @@
     if (activeWardrobeId && !isShocked && !activePanel && window.EchidnaWardrobe) {
       const currentItem = window.EchidnaWardrobe.getActiveWardrobeItem();
       if (currentItem) {
-        window.EchidnaWardrobe.activateWardrobeItem(activeWardrobeId, { persist: false });
+        if (live2dActive && isLive2DSupportedOutfit(activeWardrobeId)) {
+          // Live2D dynamic skin is active: allow scene pills to switch the animated MP4 backdrop behind her!
+          const target = getEffectiveScene();
+          const sceneOutfits = window.EchidnaWardrobe.getOutfits();
+          const sceneOutfit =
+            sceneOutfits.find((o) => !o.isEasterEgg && o.timeSlot === target) || sceneOutfits[0];
+          syncLive2DBackdrop(target, sceneOutfit);
+          document.querySelectorAll('.scene-pill').forEach((btn) => {
+            const m = btn.getAttribute('data-scene-mode');
+            if (m === sceneMode) {
+              btn.classList.add('bg-white', 'text-slate-900', 'shadow-sm');
+              btn.classList.remove('text-white/85', 'hover:bg-white/15');
+            } else {
+              btn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm');
+              btn.classList.add('text-white/85', 'hover:bg-white/15');
+            }
+          });
+        } else {
+          window.EchidnaWardrobe.activateWardrobeItem(activeWardrobeId, { persist: false });
+        }
         const statusTag = document.getElementById('statusTag');
         if (statusTag) {
           statusTag.textContent = currentItem.statusLabel || currentItem.name || '更衣室';
@@ -3137,8 +3200,9 @@ ${calendarSummary}
         updateLive2DToggleUI();
         return;
       }
-      if (live2dPreferred && !activeWardrobeId) {
-        enableLive2DMode({ silent: true });
+      const canLive2DCurrent = !activeWardrobeId || isLive2DSupportedOutfit(activeWardrobeId);
+      if (live2dPreferred && canLive2DCurrent) {
+        enableLive2DMode({ silent: true, outfitId: activeWardrobeId || 'default' });
       } else {
         updateLive2DToggleUI();
       }
@@ -3154,9 +3218,12 @@ ${calendarSummary}
           live2dPreferred = false;
           saveLive2DPreference(false);
           disableLive2DMode({ silent: false });
+          if (activeWardrobeId && window.EchidnaWardrobe) {
+            window.EchidnaWardrobe.activateWardrobeItem(activeWardrobeId, { persist: false });
+          }
         } else {
-          const prevWardrobeId = activeWardrobeId;
-          if (activeWardrobeId) {
+          const keepLive2DSkin = activeWardrobeId && isLive2DSupportedOutfit(activeWardrobeId);
+          if (activeWardrobeId && !keepLive2DSkin) {
             activeWardrobeId = null;
             window.EchidnaWardrobe?.clearWardrobeSelection({ persist: true });
             updateSceneVisuals(false);
@@ -3165,9 +3232,11 @@ ${calendarSummary}
           }
           live2dPreferred = true;
           saveLive2DPreference(true);
-          const ok = await enableLive2DMode({ silent: false });
-          if (!ok && prevWardrobeId) {
-            // Keep static scene clean even if retry failed
+          const ok = await enableLive2DMode({
+            silent: false,
+            outfitId: keepLive2DSkin ? activeWardrobeId : 'default'
+          });
+          if (!ok) {
             updateLive2DToggleUI();
           }
         }

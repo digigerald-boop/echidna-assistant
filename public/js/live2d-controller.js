@@ -26,8 +26,9 @@ import {
   scaleTimeline
 } from '/live2d/engine/banana-live2d-bundle.js?v=20261224f';
 
-const ASSET_VERSION = '20261224g';
+const ASSET_VERSION = '20261224m';
 const RIG_URL = `/live2d/echidna/rig.json?v=${ASSET_VERSION}`;
+const LIVE2D_SKIN_IDS = new Set(['default', 'gothic_maid', 'sakura_school']);
 const MAX_DPR = 2;
 
 // Exact Echidna render tuning from langcore-live2d-studio/src/characters/echidna/pack.json
@@ -238,6 +239,20 @@ class EchidnaLive2DController {
     this.renderer = null;
     this.physics = null;
     this.manifest = null;
+    this.baseManifest = null;
+    this.currentOutfitId = 'default';
+    this.pendingOutfitId = null;
+    this.skinConfigCache = new Map();
+    this._outfitSwitchToken = 0;
+    this._resolveAssetUrl = (src) => {
+      const raw = String(src || '');
+      if (!raw) return raw;
+      if (raw.startsWith('/live2d/')) {
+        return raw.includes('?') ? raw : `${raw}?v=${ASSET_VERSION}`;
+      }
+      const filename = raw.split('?')[0].split('/').pop();
+      return filename ? `/live2d/echidna/parts/${filename}?v=${ASSET_VERSION}` : raw;
+    };
     this.physicsConfig = createDefaultPhysicsConfig({
       enabled: true,
       hairStiffness: 0.92,
@@ -353,6 +368,90 @@ class EchidnaLive2DController {
     return this.lastError || '';
   }
 
+  hasOutfit(outfitId) {
+    const id = String(outfitId || 'default').trim();
+    return LIVE2D_SKIN_IDS.has(id);
+  }
+
+  getCurrentOutfit() {
+    return this.currentOutfitId;
+  }
+
+  async _loadSkinConfig(skinId) {
+    if (this.skinConfigCache.has(skinId)) {
+      return this.skinConfigCache.get(skinId);
+    }
+    const url = `/live2d/echidna/skins/${encodeURIComponent(skinId)}/skin.json?v=${ASSET_VERSION}`;
+    const res = await fetch(url, { cache: 'no-cache' });
+    if (!res.ok) {
+      throw new Error(`Skin config ${skinId} HTTP ${res.status}`);
+    }
+    const data = await res.json();
+    this.skinConfigCache.set(skinId, data);
+    return data;
+  }
+
+  async _buildManifestForOutfit(outfitId) {
+    const base = this.baseManifest;
+    if (!base) return null;
+    if (!outfitId || outfitId === 'default') {
+      return base;
+    }
+    const skinCfg = await this._loadSkinConfig(outfitId);
+    const overrides = (skinCfg && skinCfg.parts) || {};
+    const swappedParts = base.parts.map((part) => {
+      const ov = overrides[part.id];
+      if (!ov) return part; // Reuse all 29 head/face/eye/mouth/brow/hair/butterfly layers untouched
+      return {
+        ...part,
+        src: ov.src || part.src,
+        bounds: ov.bounds ? { ...part.bounds, ...ov.bounds } : part.bounds,
+        pivot: Array.isArray(ov.pivot) ? ov.pivot.slice() : part.pivot
+      };
+    });
+    return {
+      ...base,
+      packId: `${base.packId || 'echidna'}-${outfitId}`,
+      parts: swappedParts
+    };
+  }
+
+  async switchOutfit(outfitId = 'default') {
+    const targetId = this.hasOutfit(outfitId) ? String(outfitId || 'default').trim() : 'default';
+    if (!this.initialized || !this.renderer || !this.baseManifest) {
+      this.pendingOutfitId = targetId;
+      return true;
+    }
+    if (this.currentOutfitId === targetId && !this.pendingOutfitId) {
+      return true;
+    }
+    const token = ++this._outfitSwitchToken;
+    try {
+      const nextManifest = await this._buildManifestForOutfit(targetId);
+      if (!nextManifest || token !== this._outfitSwitchToken || !this.renderer) {
+        return false;
+      }
+      await this.renderer.loadRig(nextManifest, ECHIDNA_RENDER_CONFIG, undefined, {
+        resolveAssetUrl: this._resolveAssetUrl
+      });
+      if (token !== this._outfitSwitchToken) return false;
+
+      this.manifest = nextManifest;
+      this.currentOutfitId = targetId;
+      this.pendingOutfitId = null;
+      this._updateFraming();
+      this._applyImpulse(0.42);
+      if (!this.contextLost) {
+        this._stepAndRender(1 / 60, performance.now() / 1000);
+      }
+      this._emitStateChange();
+      return true;
+    } catch (err) {
+      console.warn(`Live2D outfit switch to "${targetId}" failed:`, err);
+      return false;
+    }
+  }
+
   isReady() {
     return this.initialized && !this.contextLost && Boolean(this.renderer && this.manifest);
   }
@@ -361,14 +460,22 @@ class EchidnaLive2DController {
     return this.demoMode;
   }
 
-  async init({ canvas, stageEl, onFallback, onReady, onStateChange } = {}) {
+  async init({ canvas, stageEl, initialOutfitId, onFallback, onReady, onStateChange } = {}) {
     if (canvas) this.canvas = canvas;
     if (stageEl) this.stageEl = stageEl;
     if (typeof onFallback === 'function') this.onFallback = onFallback;
     if (typeof onReady === 'function') this.onReady = onReady;
     if (typeof onStateChange === 'function') this.onStateChange = onStateChange;
+    if (initialOutfitId && this.hasOutfit(initialOutfitId)) {
+      this.pendingOutfitId = initialOutfitId;
+    }
 
-    if (this.initialized) return true;
+    if (this.initialized) {
+      if (this.pendingOutfitId && this.pendingOutfitId !== this.currentOutfitId) {
+        await this.switchOutfit(this.pendingOutfitId);
+      }
+      return true;
+    }
     if (this.initializingPromise) return this.initializingPromise;
 
     this.lastError = '';
@@ -399,18 +506,30 @@ class EchidnaLive2DController {
       try {
         this.physics = new Live2DPhysicsEngine();
 
-        const manifest = await loadRigFromUrl(RIG_URL, {
+        const baseManifest = await loadRigFromUrl(RIG_URL, {
           characterId: 'echidna',
-          resolveAssetUrl: (src) => {
-            const filename = String(src || '').split('?')[0].split('/').pop();
-            return filename ? `/live2d/echidna/parts/${filename}?v=${ASSET_VERSION}` : src;
-          }
+          resolveAssetUrl: this._resolveAssetUrl
         });
-        await this.renderer.loadRig(manifest, ECHIDNA_RENDER_CONFIG);
+        this.baseManifest = baseManifest;
 
-        this.manifest = manifest;
-        this.physics.setChains(manifest.physics, manifest.physicsFps);
-        this.physics.setHeadRange(manifest.headRange);
+        const targetOutfit =
+          this.pendingOutfitId && this.hasOutfit(this.pendingOutfitId)
+            ? this.pendingOutfitId
+            : 'default';
+        const activeManifest =
+          targetOutfit !== 'default'
+            ? await this._buildManifestForOutfit(targetOutfit)
+            : baseManifest;
+
+        await this.renderer.loadRig(activeManifest, ECHIDNA_RENDER_CONFIG, undefined, {
+          resolveAssetUrl: this._resolveAssetUrl
+        });
+
+        this.manifest = activeManifest;
+        this.currentOutfitId = targetOutfit;
+        this.pendingOutfitId = null;
+        this.physics.setChains(baseManifest.physics, baseManifest.physicsFps);
+        this.physics.setHeadRange(baseManifest.headRange);
         this.physics.reset();
 
         this._attachListeners();
@@ -699,6 +818,7 @@ class EchidnaLive2DController {
       zoom: Number(this.renderOptions.zoom.toFixed(3)),
       panY: Number(this.renderOptions.panY.toFixed(3)),
       sceneMood: this.sceneMood,
+      outfitId: this.currentOutfitId,
       expression: this.tempExpressionKey || this.baseExpressionKey,
       lipSyncActive: this.lipSync.active,
       hasBustConfig: Boolean(this.manifest && this.manifest.bust),
@@ -1222,7 +1342,7 @@ class EchidnaLive2DController {
     working.ParamBodyAngleX += idleBodyX;
     working.ParamBodyAngleZ += idleBodyZ;
 
-    // 3. Expanded pointer & touch drag gaze follow (±28° X, ±22° Y, ±15° BodyX, ±10° BodyZ)
+    // 3. Smooth pointer & touch drag gaze follow (face-safe head yaw/pitch prevents cheek/jaw distortion while keeping lively body/hair/skirt turn)
     const targets = this._computeGazeTargets(nowMs);
     const eyeAlpha = 1 - Math.exp(-15.5 * dt);
     const headAlpha = 1 - Math.exp(-7.2 * dt);
@@ -1233,12 +1353,12 @@ class EchidnaLive2DController {
 
     working.ParamEyeBallX = clamp(this.eyeSmooth.x * 0.96, -1, 1);
     working.ParamEyeBallY = clamp(this.eyeSmooth.y * 0.92, -1, 1);
-    working.ParamAngleX += this.headSmooth.x * 28.0;
-    working.ParamAngleY += this.headSmooth.y * 22.0;
-    working.ParamAngleZ += -this.headSmooth.x * 9.5;
-    working.ParamBodyAngleX += this.headSmooth.x * 15.0;
-    working.ParamBodyAngleY += this.headSmooth.y * 5.8;
-    working.ParamBodyAngleZ += -this.headSmooth.x * 10.0;
+    working.ParamAngleX += this.headSmooth.x * 19.0;
+    working.ParamAngleY += this.headSmooth.y * 14.5;
+    working.ParamAngleZ += -this.headSmooth.x * 8.5;
+    working.ParamBodyAngleX += this.headSmooth.x * 14.0;
+    working.ParamBodyAngleY += this.headSmooth.y * 5.2;
+    working.ParamBodyAngleZ += -this.headSmooth.x * 9.5;
     working.ParamArmL += -this.headSmooth.x * 0.22 + this.headSmooth.y * 0.1;
     working.ParamArmR += this.headSmooth.x * 0.22 + this.headSmooth.y * 0.1;
 
@@ -1263,10 +1383,10 @@ class EchidnaLive2DController {
       this.impulse.tilt *= decay;
     }
 
-    // Clamp final pose channels within safe Live2D rig limits
-    working.ParamAngleX = clamp(working.ParamAngleX, -30, 30);
-    working.ParamAngleY = clamp(working.ParamAngleY, -30, 30);
-    working.ParamAngleZ = clamp(working.ParamAngleZ, -30, 30);
+    // Clamp final pose channels within face-safe Live2D rig limits (zero face-outline distortion on turn)
+    working.ParamAngleX = clamp(working.ParamAngleX, -19, 19);
+    working.ParamAngleY = clamp(working.ParamAngleY, -15, 15);
+    working.ParamAngleZ = clamp(working.ParamAngleZ, -22, 22);
     working.ParamBodyAngleX = clamp(working.ParamBodyAngleX, -15, 15);
     working.ParamBodyAngleY = clamp(working.ParamBodyAngleY, -10, 10);
     working.ParamBodyAngleZ = clamp(working.ParamBodyAngleZ, -12, 12);

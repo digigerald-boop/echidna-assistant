@@ -17,12 +17,13 @@
     {
       "id": "gothic_maid",
       "name": "經典哥德女僕",
-      "subtitle": "週末限定彩蛋",
+      "subtitle": "Live2D 動態換裝",
       "image": "/images/wardrobe/gothic_maid.webp?v=20261224e",
       "filter": "contrast(1.02) saturate(1.04) brightness(1.01)",
       "themeColor": "#2c2420",
       "statusLabel": "女僕奉茶",
       "weekendBadge": true,
+      "live2dSkin": true,
       "quote": {
         "jp": "おかえりなさいませ、ご主人様……なんてね。週末限定の特別サービスだよ、さあ極上の紅茶をどうぞ。",
         "zh": "歡迎回來，主人……開玩笑的。這是週末限定的特別服務喔，來，請享用最頂級的紅茶吧。"
@@ -96,11 +97,12 @@
     {
       "id": "sakura_school",
       "name": "櫻花水手制服",
-      "subtitle": "日文小教室學園",
+      "subtitle": "Live2D 動態換裝",
       "image": "/images/wardrobe/sakura_school.webp?v=20261224h",
       "filter": "brightness(1.03) saturate(1.06)",
       "themeColor": "#c9879b",
       "statusLabel": "日文小教室",
+      "live2dSkin": true,
       "quote": {
         "jp": "桜吹雪の下で特別授業を始めようか！今日の日本語表現も、私が君に分かりやすく教えてあげるよ。",
         "zh": "在櫻花紛飛的庭園裡開始特別課程吧！今天的日文表達，我也會溫柔又清楚地教會你喔。"

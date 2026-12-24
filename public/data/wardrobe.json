@@ -71,20 +71,20 @@
       "id": "onsen_yukata",
       "name": "溫泉微敞浴衣",
       "subtitle": "木質湯屋度假",
-      "image": "/images/wardrobe/onsen_yukata.webp",
+      "image": "/images/wardrobe/onsen_yukata.webp?v=20261224h",
       "filter": "sepia(0.09) brightness(0.99) contrast(1.03)",
       "themeColor": "#453127",
       "statusLabel": "湯屋休憩",
       "quote": {
-        "jp": "ふぅ……湯上がりの風は心地いいね。少し襟元が緩い？気にしすぎだよ、ほら、一緒に冷たいお茶でも飲もうか。",
-        "zh": "呼……泡完溫泉後的晚風真舒服呢。領口有點微鬆？你想太多啦，來，一起喝杯冰茶吧。"
+        "jp": "ふぅ……湯上がりの風は心地いいね。少し襟元が緩い？気にしすぎだよ、ほら、一緒に温かい抹茶でも飲もうか。",
+        "zh": "呼……泡完溫泉後的晚風真舒服呢。領口有點微鬆？你想太多啦，來，一起喝杯熱抹茶吧。"
       }
     },
     {
       "id": "night_slipdress",
       "name": "星空絲質睡衣",
       "subtitle": "夜色陽台陪伴",
-      "image": "/images/wardrobe/night_slipdress.webp",
+      "image": "/images/wardrobe/night_slipdress.webp?v=20261224h",
       "filter": "brightness(0.97) contrast(1.04) saturate(1.05)",
       "themeColor": "#101b36",
       "statusLabel": "星空晚安",
@@ -97,7 +97,7 @@
       "id": "sakura_school",
       "name": "櫻花水手制服",
       "subtitle": "日文小教室學園",
-      "image": "/images/wardrobe/sakura_school.webp",
+      "image": "/images/wardrobe/sakura_school.webp?v=20261224h",
       "filter": "brightness(1.03) saturate(1.06)",
       "themeColor": "#c9879b",
       "statusLabel": "日文小教室",
@@ -109,11 +109,11 @@
     {
       "id": "sporty_home",
       "name": "日系居家運動",
-      "subtitle": "白削肩＋黑真理褲",
-      "image": "/images/wardrobe/sporty_home.webp",
+      "subtitle": "白運動內衣＋黑真理褲",
+      "image": "/images/wardrobe/sporty_home.webp?v=20261224h",
       "filter": "brightness(1.02) contrast(1.02) saturate(1.03)",
       "themeColor": "#3c5468",
-      "statusLabel": "居家伸展",
+      "statusLabel": "體育館伸展",
       "quote": {
         "jp": "たまには頭だけじゃなく、体も動かさないとね！ストレッチの準備はいいかい？私も付き合ってあげるよ。",
         "zh": "偶爾不能只動腦袋，身體也要動一動才行呢！準備好做伸展操了嗎？我也會陪你一起練喔。"

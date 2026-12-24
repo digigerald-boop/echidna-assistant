@@ -26,7 +26,7 @@ import {
   scaleTimeline
 } from '/live2d/engine/banana-live2d-bundle.js?v=20261224f';
 
-const ASSET_VERSION = '20261224f';
+const ASSET_VERSION = '20261224g';
 const RIG_URL = `/live2d/echidna/rig.json?v=${ASSET_VERSION}`;
 const MAX_DPR = 2;
 

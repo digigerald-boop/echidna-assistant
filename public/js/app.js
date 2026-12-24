@@ -382,7 +382,7 @@
   async function ensureLive2DControllerLoaded() {
     if (window.EchidnaLive2D) return window.EchidnaLive2D;
     try {
-      await import('/js/live2d-controller.js?v=20261224f');
+      await import('/js/live2d-controller.js?v=20261224g');
     } catch (err) {
       console.warn('Dynamic Live2D controller import failed:', err);
     }

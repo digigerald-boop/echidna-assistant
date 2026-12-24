@@ -382,7 +382,7 @@
   async function ensureLive2DControllerLoaded() {
     if (window.EchidnaLive2D) return window.EchidnaLive2D;
     try {
-      await import('/js/live2d-controller.js?v=20261224g');
+      await import('/js/live2d-controller.js?v=20261224j');
     } catch (err) {
       console.warn('Dynamic Live2D controller import failed:', err);
     }
@@ -643,7 +643,7 @@
       restoreBtn.classList.toggle('is-auto-active', isAuto);
       const span = restoreBtn.querySelector('span');
       if (span) {
-        span.textContent = isAuto ? '目前已是首頁自動時段模式' : '恢復首頁自動模式';
+        span.textContent = isAuto ? '目前為預設造型（首頁自動時段）' : '恢復預設造型（首頁自動模式）';
       }
     }
   }

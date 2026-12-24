@@ -1,0 +1,43 @@
+{
+  "version": "1.0.0",
+  "updatedAt": "2026-12-24",
+  "totalPhrases": 400,
+  "packs": [
+    {
+      "id": "01_travel_hotel",
+      "title": "旅遊住宿",
+      "subtitle": "入住、行李、客房設施與退房",
+      "icon": "🏨",
+      "file": "/data/jp/01_travel_hotel.json",
+      "count": 100,
+      "tags": ["checkin", "luggage", "room", "cleaning", "facility", "trouble", "checkout", "transport"]
+    },
+    {
+      "id": "02_dining_shopping",
+      "title": "點餐購物",
+      "subtitle": "候位、客製化、試穿免稅與超商",
+      "icon": "🍜",
+      "file": "/data/jp/02_dining_shopping.json",
+      "count": 100,
+      "tags": ["seating", "ordering", "dining", "payment", "shopping", "fitting", "taxfree", "conbini"]
+    },
+    {
+      "id": "03_anime_daily",
+      "title": "日常・動漫・ASMR",
+      "subtitle": "寒暄吐槽、傲嬌、睡前陪伴與口語",
+      "icon": "🎧",
+      "file": "/data/jp/03_anime_daily.json",
+      "count": 100,
+      "tags": ["greeting", "reaction", "tsundere", "asmr", "anime", "slang", "daily"]
+    },
+    {
+      "id": "04_live_concert",
+      "title": "演唱會・應援",
+      "subtitle": "抽票、物販、偶像 MC 與打 Call",
+      "icon": "🎤",
+      "file": "/data/jp/04_live_concert.json",
+      "count": 100,
+      "tags": ["ticket", "venue", "mc", "call", "encore", "after"]
+    }
+  ]
+}

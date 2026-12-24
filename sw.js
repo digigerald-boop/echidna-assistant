@@ -1,16 +1,16 @@
-const STATIC_CACHE = 'echidna-static-v12';
-const IMAGE_CACHE = 'echidna-images-v5';
+const STATIC_CACHE = 'echidna-static-v25';
+const IMAGE_CACHE = 'echidna-images-v14';
 
-// Core shell only — backgrounds, wardrobe outfits, and Live2D part PNGs are lazily cached on demand.
+// Core shell only — backgrounds, wardrobe outfits, and Live2D part/skin PNGs are lazily cached on demand.
 const STATIC_SHELL = [
   '/',
   '/manifest.json',
-  '/css/style.css?v=20261224e',
-  '/js/live2d-controller.js?v=20261224e',
-  '/js/wardrobe.js?v=20261224e',
-  '/js/calendar.js?v=20261224e',
-  '/js/app.js?v=20261224e',
-  '/assets/firebase-client.js?v=20261224e',
+  '/css/style.css?v=20261224r',
+  '/js/live2d-controller.js?v=20261224r',
+  '/js/wardrobe.js?v=20261224r',
+  '/js/calendar.js?v=20261224r',
+  '/js/app.js?v=20261224r',
+  '/assets/firebase-client.js?v=20261224r',
   '/data/greetings.json',
   '/data/outfits.json',
   '/images/icons/app_icon_192.png'
@@ -47,8 +47,12 @@ self.addEventListener('fetch', (event) => {
   // Never intercept Range requests or MP4 video streams so iOS Safari 206 Partial Content works natively
   if (request.headers.has('range') || url.pathname.endsWith('.mp4')) return;
 
-  // Cache-first for scene/outfit/icon images and Live2D part textures once lazily loaded
-  if (url.pathname.startsWith('/images/') || url.pathname.startsWith('/live2d/echidna/parts/')) {
+  // Cache-first for scene/outfit/icon images and Live2D part/skin textures once lazily loaded
+  if (
+    url.pathname.startsWith('/images/') ||
+    url.pathname.startsWith('/live2d/echidna/parts/') ||
+    (url.pathname.startsWith('/live2d/echidna/skins/') && url.pathname.endsWith('.png'))
+  ) {
     event.respondWith(
       caches.open(IMAGE_CACHE).then(async (cache) => {
         const cached = await cache.match(request);

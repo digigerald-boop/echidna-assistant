@@ -1,0 +1,39 @@
+{
+  "id": "_shared_swimwear",
+  "name": "泳裝共用素體",
+  "parts": {
+    "arm_R": {
+      "src": "/live2d/echidna/skins/_shared_swimwear/arm_R.png",
+      "bounds": {
+        "x": 324,
+        "y": 469,
+        "w": 193,
+        "h": 455
+      }
+    },
+    "arm_L": {
+      "src": "/live2d/echidna/skins/_shared_swimwear/arm_L.png",
+      "bounds": {
+        "x": 636,
+        "y": 469,
+        "w": 193,
+        "h": 455
+      }
+    },
+    "body_inner": {
+      "src": "/live2d/echidna/skins/_shared_swimwear/body_inner.png",
+      "bounds": {
+        "x": 401.48,
+        "y": 400,
+        "w": 349.04,
+        "h": 1100
+      }
+    },
+    "neck_shadow": {
+      "src": "/live2d/echidna/skins/_shared_swimwear/neck_shadow.png"
+    },
+    "skirt_pleated": {
+      "visible": false
+    }
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "id": "sunset_yacht",
+  "name": "黃昏度假長裙",
+  "physicsOverrides": {
+    "clothIntensity": 1.62,
+    "hairDamping": 0.74
+  },
+  "parts": {
+    "arm_R": {
+      "src": "/live2d/echidna/skins/sunset_yacht/arm_R.png",
+      "bounds": {
+        "x": 324,
+        "y": 468,
+        "w": 193,
+        "h": 456
+      }
+    },
+    "arm_L": {
+      "src": "/live2d/echidna/skins/sunset_yacht/arm_L.png",
+      "bounds": {
+        "x": 636,
+        "y": 468,
+        "w": 193,
+        "h": 456
+      }
+    },
+    "body_inner": {
+      "src": "/live2d/echidna/skins/sunset_yacht/body_inner.png",
+      "bounds": {
+        "x": 401.48,
+        "y": 400,
+        "w": 349.04,
+        "h": 1100
+      }
+    },
+    "neck_shadow": {
+      "src": "/live2d/echidna/skins/sunset_yacht/neck_shadow.png"
+    },
+    "skirt_pleated": {
+      "src": "/live2d/echidna/skins/sunset_yacht/skirt_pleated.png",
+      "bounds": {
+        "x": 295,
+        "y": 700,
+        "w": 535,
+        "h": 654
+      },
+      "pivot": [
+        576.34,
+        718.0
+      ]
+    }
+  },
+  "extraParts": [
+    {
+      "id": "ribbon_sash",
+      "name": "Yacht Dress Ribbon Sash",
+      "group": "body",
+      "zIndex": 5.5,
+      "pivot": [
+        620.0,
+        722.0
+      ],
+      "meshCols": 10,
+      "meshRows": 12,
+      "src": "/live2d/echidna/skins/sunset_yacht/ribbon_sash.png",
+      "bounds": {
+        "x": 480,
+        "y": 692,
+        "w": 206,
+        "h": 189
+      },
+      "visible": true,
+      "opacity": 1
+    }
+  ]
+}

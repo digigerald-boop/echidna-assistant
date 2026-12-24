@@ -28,14 +28,15 @@
     "keepInFrame": true
   },
   "headRange": {
-    "x": 1.05,
-    "y": 1.05,
+    "x": 0.74,
+    "y": 0.78,
     "z": 1
   },
   "hairHang": 0.92,
   "faceTurn": {
     "chinHeight": 1.169,
-    "hairModel": "analytic"
+    "hairModel": "analytic",
+    "fairOutline": 0.8
   },
   "jawMesh": {
     "dropPx": 2.2,
@@ -45,18 +46,18 @@
   },
   "bust": {
     "left": [
-      623,
-      594
+      627,
+      615
     ],
     "right": [
-      529,
-      594
+      525,
+      615
     ],
     "radius": [
-      55,
-      51
+      68,
+      62
     ],
-    "amount": 1.2
+    "amount": 1.38
   },
   "physics": {
     "chains": [

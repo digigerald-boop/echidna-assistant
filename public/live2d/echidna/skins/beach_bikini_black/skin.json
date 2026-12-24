@@ -1,0 +1,54 @@
+{
+  "id": "beach_bikini_black",
+  "name": "純黑綁帶比基尼",
+  "extends": "_shared_swimwear",
+  "parts": {
+    "skirt_pleated": {
+      "visible": false
+    }
+  },
+  "extraParts": [
+    {
+      "id": "body_bikini_top",
+      "name": "Black Bikini Top",
+      "group": "body",
+      "zIndex": 4.4,
+      "pivot": [
+        576.34,
+        733.35
+      ],
+      "meshCols": 16,
+      "meshRows": 18,
+      "src": "/live2d/echidna/skins/beach_bikini_black/bikini_top.png",
+      "bounds": {
+        "x": 474,
+        "y": 436,
+        "w": 203,
+        "h": 267
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "body_bikini_bottom",
+      "name": "Black Bikini Bottom",
+      "group": "body",
+      "zIndex": 4.5,
+      "pivot": [
+        576.34,
+        733.35
+      ],
+      "meshCols": 16,
+      "meshRows": 12,
+      "src": "/live2d/echidna/skins/beach_bikini_black/bikini_bottom.png",
+      "bounds": {
+        "x": 438,
+        "y": 785,
+        "w": 277,
+        "h": 110
+      },
+      "visible": true,
+      "opacity": 1
+    }
+  ]
+}

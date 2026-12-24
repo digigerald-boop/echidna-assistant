@@ -1,0 +1,139 @@
+{
+  "id": "onsen_yukata",
+  "name": "溫泉微敞浴衣",
+  "physicsOverrides": {
+    "clothIntensity": 1.48,
+    "hairDamping": 0.76
+  },
+  "parts": {
+    "arm_R": {
+      "src": "/live2d/echidna/skins/onsen_yukata/arm_R.png",
+      "bounds": {
+        "x": 324,
+        "y": 469,
+        "w": 193,
+        "h": 455
+      }
+    },
+    "arm_L": {
+      "src": "/live2d/echidna/skins/onsen_yukata/arm_L.png",
+      "bounds": {
+        "x": 636,
+        "y": 469,
+        "w": 193,
+        "h": 455
+      }
+    },
+    "body_inner": {
+      "src": "/live2d/echidna/skins/onsen_yukata/body_inner.png",
+      "bounds": {
+        "x": 401.48,
+        "y": 400,
+        "w": 349.04,
+        "h": 1100
+      }
+    },
+    "neck_shadow": {
+      "src": "/live2d/echidna/skins/onsen_yukata/neck_shadow.png"
+    },
+    "skirt_pleated": {
+      "src": "/live2d/echidna/skins/onsen_yukata/yukata_hem.png",
+      "bounds": {
+        "x": 448,
+        "y": 726,
+        "w": 257,
+        "h": 212
+      },
+      "pivot": [
+        576.34,
+        736.0
+      ]
+    }
+  },
+  "extraParts": [
+    {
+      "id": "skirt_sleeve_R",
+      "name": "Yukata Right Furisode Sleeve",
+      "group": "body",
+      "zIndex": 2.4,
+      "pivot": [
+        488.0,
+        505.0
+      ],
+      "meshCols": 12,
+      "meshRows": 14,
+      "src": "/live2d/echidna/skins/onsen_yukata/sleeve_furisode_R.png",
+      "bounds": {
+        "x": 349,
+        "y": 470,
+        "w": 153,
+        "h": 490
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "skirt_sleeve_L",
+      "name": "Yukata Left Furisode Sleeve",
+      "group": "body",
+      "zIndex": 2.5,
+      "pivot": [
+        664.0,
+        505.0
+      ],
+      "meshCols": 12,
+      "meshRows": 14,
+      "src": "/live2d/echidna/skins/onsen_yukata/sleeve_furisode_L.png",
+      "bounds": {
+        "x": 651,
+        "y": 470,
+        "w": 153,
+        "h": 490
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "body_obi",
+      "name": "Burgundy Obi Sash",
+      "group": "body",
+      "zIndex": 5.4,
+      "pivot": [
+        576.34,
+        733.35
+      ],
+      "meshCols": 12,
+      "meshRows": 8,
+      "src": "/live2d/echidna/skins/onsen_yukata/obi_band.png",
+      "bounds": {
+        "x": 480,
+        "y": 635,
+        "w": 197,
+        "h": 110
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "ribbon_obi_knot",
+      "name": "Burgundy Obi Knot & Tails",
+      "group": "body",
+      "zIndex": 5.6,
+      "pivot": [
+        620.0,
+        722.0
+      ],
+      "meshCols": 10,
+      "meshRows": 12,
+      "src": "/live2d/echidna/skins/onsen_yukata/obi_knot.png",
+      "bounds": {
+        "x": 572,
+        "y": 669,
+        "w": 109,
+        "h": 168
+      },
+      "visible": true,
+      "opacity": 1
+    }
+  ]
+}

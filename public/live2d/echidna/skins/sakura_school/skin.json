@@ -1,0 +1,45 @@
+{
+  "id": "sakura_school",
+  "name": "櫻花水手制服",
+  "parts": {
+    "arm_R": {
+      "src": "/live2d/echidna/skins/sakura_school/arm_R.png",
+      "bounds": {
+        "x": 315,
+        "y": 473,
+        "w": 202,
+        "h": 465
+      }
+    },
+    "arm_L": {
+      "src": "/live2d/echidna/skins/sakura_school/arm_L.png",
+      "bounds": {
+        "x": 635,
+        "y": 473,
+        "w": 202,
+        "h": 465
+      }
+    },
+    "body_inner": {
+      "src": "/live2d/echidna/skins/sakura_school/body_inner.png",
+      "bounds": {
+        "x": 401.48,
+        "y": 400,
+        "w": 349.04,
+        "h": 1100
+      }
+    },
+    "neck_shadow": {
+      "src": "/live2d/echidna/skins/sakura_school/neck_shadow.png"
+    },
+    "skirt_pleated": {
+      "src": "/live2d/echidna/skins/sakura_school/skirt_pleated.png",
+      "bounds": {
+        "x": 424,
+        "y": 728,
+        "w": 305,
+        "h": 201
+      }
+    }
+  }
+}

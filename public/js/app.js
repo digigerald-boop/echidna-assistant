@@ -14,7 +14,24 @@
   const WEATHER_OUTFIT_CACHE_KEY = 'echidna_weather_outfit_greeting_v1';
   const WEATHER_GREETING_SEEN_KEY = 'echidna_weather_greeting_seen_date_v1';
   const LIVE2D_PREF_KEY = 'echidna_live2d_enabled_v1';
+  const VOICE_MUTED_KEY = 'echidna_voice_muted_v1';
   const GREETINGS_URL = '/data/greetings.json';
+
+  function loadVoiceMutedPreference() {
+    try {
+      const raw = localStorage.getItem(VOICE_MUTED_KEY);
+      if (raw === null) return true; // Default voice OFF (muted)
+      return raw !== '0' && raw !== 'false';
+    } catch (_e) {
+      return true;
+    }
+  }
+
+  function saveVoiceMutedPreference(muted) {
+    try {
+      localStorage.setItem(VOICE_MUTED_KEY, muted ? '1' : '0');
+    } catch (_e) {}
+  }
 
   function loadLive2DPreference() {
     try {
@@ -109,7 +126,7 @@
   const DEFAULT_AI_CONFIG = {
     apiKey: '',
     model: 'gemini-3.5-flash-lite',
-    autoSpeak: true,
+    autoSpeak: false,
     shareContext: true,
     ttsEngine: 'gemini',
     ttsVoice: 'Leda',
@@ -379,17 +396,56 @@
     }
   }
 
-  async function enableLive2DMode({ silent = false } = {}) {
-    const l2d = window.EchidnaLive2D;
-    if (!l2d || !l2d.isSupported()) {
+  async function ensureLive2DControllerLoaded() {
+    if (window.EchidnaLive2D) return window.EchidnaLive2D;
+    try {
+      await import('/js/live2d-controller.js?v=20261224m');
+    } catch (err) {
+      console.warn('Dynamic Live2D controller import failed:', err);
+    }
+    return window.EchidnaLive2D || null;
+  }
+
+  function isLive2DSupportedOutfit(outfitId) {
+    if (!outfitId || outfitId === 'default') return true;
+    if (window.EchidnaLive2D && typeof window.EchidnaLive2D.hasOutfit === 'function') {
+      return window.EchidnaLive2D.hasOutfit(outfitId);
+    }
+    return (
+      outfitId === 'gothic_maid'
+      || outfitId === 'sakura_school'
+      || outfitId === 'beach_bikini_black'
+      || outfitId === 'beach_bikini_white'
+      || outfitId === 'sunset_yacht'
+      || outfitId === 'sporty_home'
+      || outfitId === 'onsen_yukata'
+      || outfitId === 'night_slipdress'
+      || outfitId === 'vampire_gothic'
+    );
+  }
+
+  async function enableLive2DMode({ silent = false, outfitId = null } = {}) {
+    const l2d = await ensureLive2DControllerLoaded();
+    if (!l2d) {
+      live2dActive = false;
+      updateLive2DToggleUI();
+      if (!silent) showToast('Live2D 模組尚未載入完成，請點擊上方手機圖示「更新並重新載入」');
+      return false;
+    }
+    if (!l2d.isSupported(true)) {
       live2dSupported = false;
       live2dActive = false;
       updateLive2DToggleUI();
-      if (!silent) showToast('此裝置不支援 WebGL2，已自動使用靜態立繪');
+      if (!silent) showToast('此瀏覽器未啟用 WebGL2，已維持靜態立繪（建議使用 Safari 開啟）');
       return false;
     }
+    live2dSupported = true;
+    const targetOutfit = outfitId || (activeWardrobeId && isLive2DSupportedOutfit(activeWardrobeId) ? activeWardrobeId : 'default');
 
     if (l2d.isReady()) {
+      if (typeof l2d.switchOutfit === 'function' && l2d.getCurrentOutfit() !== targetOutfit) {
+        await l2d.switchOutfit(targetOutfit);
+      }
       live2dActive = true;
       l2d.setEnabled(true);
       l2d.setSceneMood(getEffectiveScene());
@@ -398,7 +454,12 @@
       return true;
     }
 
-    if (live2dInitializing) return false;
+    if (live2dInitializing) {
+      if (typeof l2d.switchOutfit === 'function') {
+        l2d.switchOutfit(targetOutfit).catch(() => {});
+      }
+      return false;
+    }
     live2dInitializing = true;
     try {
       const canvas = document.getElementById('live2dCanvas');
@@ -407,6 +468,7 @@
       const ok = await l2d.init({
         canvas,
         stageEl,
+        initialOutfitId: targetOutfit,
         onReady: () => {
           l2d.setSceneMood(getEffectiveScene());
           syncLive2DActionDockUI();
@@ -415,7 +477,7 @@
           syncLive2DActionDockUI(state);
         },
         onFallback: (reason) => {
-          if (reason === 'WEBGL2_UNSUPPORTED' || reason === 'WEBGL2_INIT_FAILED') {
+          if (reason === 'WEBGL2_UNSUPPORTED') {
             live2dSupported = false;
           }
           live2dActive = false;
@@ -424,6 +486,9 @@
         }
       });
       if (ok && live2dPreferred) {
+        if (typeof l2d.switchOutfit === 'function' && l2d.getCurrentOutfit() !== targetOutfit) {
+          await l2d.switchOutfit(targetOutfit);
+        }
         live2dActive = true;
         l2d.setEnabled(true);
         l2d.setSceneMood(getEffectiveScene());
@@ -435,6 +500,14 @@
       live2dActive = false;
       l2d.setEnabled(false);
       updateLive2DToggleUI();
+      if (!silent && !ok) {
+        const reason = typeof l2d.getLastError === 'function' ? l2d.getLastError() : '';
+        showToast(
+          reason === 'WEBGL2_UNSUPPORTED'
+            ? '此瀏覽器未啟用 WebGL2，已維持靜態立繪'
+            : 'Live2D 暫時無法初始化，請再點一次重試或於手機圖示重新整理'
+        );
+      }
       return false;
     } finally {
       live2dInitializing = false;
@@ -618,7 +691,7 @@
       restoreBtn.classList.toggle('is-auto-active', isAuto);
       const span = restoreBtn.querySelector('span');
       if (span) {
-        span.textContent = isAuto ? '目前已是首頁自動時段模式' : '恢復首頁自動模式';
+        span.textContent = isAuto ? '目前為預設造型（首頁自動時段）' : '恢復預設造型（首頁自動模式）';
       }
     }
   }
@@ -630,7 +703,9 @@
     grid.innerHTML = items
       .map((item) => {
         const selected = Boolean(activeWardrobeId && item.id === activeWardrobeId);
-        const weekendTag = item.weekendBadge
+        const topTag = item.live2dSkin
+          ? '<span class="wardrobe-item-tag is-live2d">Live2D 動態</span>'
+          : item.weekendBadge
           ? '<span class="wardrobe-item-tag">週末彩蛋</span>'
           : '';
         return `
@@ -649,7 +724,7 @@
               decoding="async"
               class="wardrobe-item-img"
             />
-            ${weekendTag}
+            ${topTag}
             <span class="wardrobe-item-badge ${selected ? '' : 'hidden'}">使用中</span>
             <div class="wardrobe-item-caption">
               <div class="wardrobe-item-name">${escapeHtml(item.name)}</div>
@@ -705,8 +780,25 @@
     isShocked = false;
     cancelShockRecovery();
 
-    // Pause Live2D foreground while showcasing the selected Wardrobe outfit illustration
-    if (live2dActive) {
+    const useLive2DSkin = Boolean(live2dSupported && isLive2DSupportedOutfit(item.id));
+    let switchedLive2D = false;
+
+    if (useLive2DSkin) {
+      // Keep the current time-slot animated MP4 backdrop alive behind the Live2D skin
+      const sceneTarget = getEffectiveScene();
+      const sceneOutfits = window.EchidnaWardrobe.getOutfits();
+      const sceneOutfit =
+        sceneOutfits.find((o) => !o.isEasterEgg && o.timeSlot === sceneTarget) || sceneOutfits[0];
+      syncLive2DBackdrop(sceneTarget, sceneOutfit);
+
+      live2dPreferred = true;
+      saveLive2DPreference(true);
+      switchedLive2D = await enableLive2DMode({ silent: true, outfitId: item.id });
+      if (switchedLive2D && window.EchidnaLive2D && window.EchidnaLive2D.isReady()) {
+        window.EchidnaLive2D.triggerExpression('smile', 2600, 0.48);
+      }
+    } else if (live2dActive) {
+      // Smoothly switch to static exhibition mode for the remaining 7 non-rigged outfits
       disableLive2DMode({ silent: true });
     }
 
@@ -716,10 +808,12 @@
       statusTag.className = 'text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-400/25 text-emerald-100 font-semibold';
     }
 
-    document.querySelectorAll('.scene-pill').forEach((btn) => {
-      btn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm');
-      btn.classList.add('text-white/85', 'hover:bg-white/15');
-    });
+    if (!switchedLive2D) {
+      document.querySelectorAll('.scene-pill').forEach((btn) => {
+        btn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm');
+        btn.classList.add('text-white/85', 'hover:bg-white/15');
+      });
+    }
 
     if (updateQuote && item.quote) {
       hasUserSwitchedDialogue = true;
@@ -729,7 +823,7 @@
       const counterEl = document.getElementById('lineCounter');
       if (jpEl) jpEl.textContent = item.quote.jp || '';
       if (zhEl) zhEl.textContent = item.quote.zh || '';
-      if (counterEl) counterEl.textContent = '更衣室';
+      if (counterEl) counterEl.textContent = switchedLive2D ? 'Live2D' : '更衣室';
       if (speak && aiConfig.autoSpeak && !isMuted) {
         playCurrentVoice(item.quote.jp);
       } else {
@@ -742,12 +836,12 @@
       syncStateToCloud(true);
     }
     if (!silent) {
-      showToast(`已換裝：${item.name}`);
+      showToast(switchedLive2D ? `已換裝（Live2D）：${item.name}` : `已換裝：${item.name}`);
     }
     return item;
   }
 
-  function restoreAutoHomeMode({ persist = true, syncCloud = true, refreshDialogue = true, silent = false } = {}) {
+  async function restoreAutoHomeMode({ persist = true, syncCloud = true, refreshDialogue = true, silent = false } = {}) {
     activeWardrobeId = null;
     if (window.EchidnaWardrobe) {
       window.EchidnaWardrobe.clearWardrobeSelection({ persist });
@@ -758,14 +852,16 @@
     updateSceneVisuals(refreshDialogue);
     updateWardrobeIndicatorUI();
 
-    if (live2dPreferred && window.EchidnaLive2D && window.EchidnaLive2D.isSupported()) {
-      enableLive2DMode({ silent: true });
+    if (live2dSupported && window.EchidnaLive2D && window.EchidnaLive2D.isSupported()) {
+      live2dPreferred = true;
+      saveLive2DPreference(true);
+      await enableLive2DMode({ silent: true, outfitId: 'default' });
     }
     if (syncCloud) {
       syncStateToCloud(true);
     }
     if (!silent) {
-      showToast('已恢復首頁自動時段模式');
+      showToast('已恢復預設造型（Live2D 自動時段）');
     }
   }
 
@@ -781,7 +877,26 @@
     if (activeWardrobeId && !isShocked && !activePanel && window.EchidnaWardrobe) {
       const currentItem = window.EchidnaWardrobe.getActiveWardrobeItem();
       if (currentItem) {
-        window.EchidnaWardrobe.activateWardrobeItem(activeWardrobeId, { persist: false });
+        if (live2dActive && isLive2DSupportedOutfit(activeWardrobeId)) {
+          // Live2D dynamic skin is active: allow scene pills to switch the animated MP4 backdrop behind her!
+          const target = getEffectiveScene();
+          const sceneOutfits = window.EchidnaWardrobe.getOutfits();
+          const sceneOutfit =
+            sceneOutfits.find((o) => !o.isEasterEgg && o.timeSlot === target) || sceneOutfits[0];
+          syncLive2DBackdrop(target, sceneOutfit);
+          document.querySelectorAll('.scene-pill').forEach((btn) => {
+            const m = btn.getAttribute('data-scene-mode');
+            if (m === sceneMode) {
+              btn.classList.add('bg-white', 'text-slate-900', 'shadow-sm');
+              btn.classList.remove('text-white/85', 'hover:bg-white/15');
+            } else {
+              btn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm');
+              btn.classList.add('text-white/85', 'hover:bg-white/15');
+            }
+          });
+        } else {
+          window.EchidnaWardrobe.activateWardrobeItem(activeWardrobeId, { persist: false });
+        }
         const statusTag = document.getElementById('statusTag');
         if (statusTag) {
           statusTag.textContent = currentItem.statusLabel || currentItem.name || '更衣室';
@@ -1275,7 +1390,7 @@
   // =========================================================
   // 5. Voice Synthesis (Gemini 3.8 AI Japanese TTS + Browser Fallback) & Music Box BGM
   // =========================================================
-  let isMuted = false;
+  let isMuted = loadVoiceMutedPreference();
   let isPlayingVoice = false;
   let voiceSessionCounter = 0;
   let voiceProgressTimer = null;
@@ -1284,6 +1399,18 @@
   let ttsAbortController = null;
   const ttsAudioCache = new Map(); // cacheKey -> objectUrl (max 60 clips)
   const MAX_TTS_CACHE = 60;
+
+  function updateMuteButtonUI() {
+    const btn = document.getElementById('muteBtn');
+    if (!btn) return;
+    btn.setAttribute('aria-pressed', isMuted ? 'true' : 'false');
+    btn.setAttribute('aria-label', isMuted ? '語音開關（目前已關閉）' : '語音開關（目前已開啟）');
+    btn.title = isMuted ? '目前語音已關閉（點擊開啟語音）' : '目前語音已開啟（點擊靜音）';
+    btn.innerHTML = isMuted
+      ? '<i data-lucide="volume-x" class="w-4 h-4 text-rose-500"></i>'
+      : '<i data-lucide="volume-2" class="w-4 h-4"></i>';
+    refreshIcons(btn);
+  }
 
   function refreshIcons(root) {
     if (window.lucide && typeof window.lucide.createIcons === 'function') {
@@ -1857,6 +1984,10 @@
     stopVoicePlayback(true);
     const sessionId = voiceSessionCounter;
     const onEnded = typeof overrideOpts?.onEnded === 'function' ? overrideOpts.onEnded : null;
+    if (isMuted && !overrideOpts?.isPreview) {
+      if (onEnded) onEnded();
+      return;
+    }
     const text = (typeof overrideText === 'string' ? overrideText : document.getElementById('jpLine').textContent).trim();
     if (!text) {
       if (onEnded) onEnded();
@@ -1868,7 +1999,7 @@
     const styleId = overrideOpts?.ttsStyle || aiConfig.ttsStyle || DEFAULT_AI_CONFIG.ttsStyle;
     const apiKeyOverride = typeof overrideOpts?.apiKey === 'string' ? overrideOpts.apiKey : undefined;
     const activeKey = (apiKeyOverride !== undefined ? apiKeyOverride : aiConfig.apiKey || '').trim();
-    const canUseGeminiTts = !isMuted && engine === 'gemini' && (Boolean(activeKey) || Boolean(currentUser && serverGeminiEnabled));
+    const canUseGeminiTts = (!isMuted || Boolean(overrideOpts?.isPreview)) && engine === 'gemini' && (Boolean(activeKey) || Boolean(currentUser && serverGeminiEnabled));
 
     if (!canUseGeminiTts) {
       playBrowserSpeechFallback(text, sessionId, onEnded);
@@ -2144,6 +2275,20 @@
               </button>`
             : ''
         }
+        <div class="rounded-xl bg-white/90 border border-slate-200/80 p-3 space-y-2 text-xs text-slate-700">
+          <div class="font-bold text-[#243b53]">主畫面 App 更新與除錯</div>
+          <p class="text-[11px] text-slate-500 leading-relaxed">
+            iPhone 主畫面捷徑會保留獨立快取；若新版本（如 Live2D 或動態背景）尚未套用，點下方按鈕即可清除舊快取並立即更新。
+          </p>
+          <button
+            id="pwaForceRefreshBtn"
+            type="button"
+            class="w-full rounded-xl bg-[#243b53] hover:bg-[#1b2e42] text-white py-2 text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm transition"
+          >
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <span>檢查更新並清除快取重載</span>
+          </button>
+        </div>
         <div class="rounded-xl bg-white/90 border border-slate-200/80 p-3 space-y-2 text-xs text-slate-700">
           <div class="font-bold text-[#243b53]">iPhone（Safari）安裝步驟</div>
           <ol class="list-decimal list-inside space-y-1 text-[11.5px] text-slate-600">
@@ -2930,11 +3075,40 @@ ${calendarSummary}
   // 9. Service Worker & Bootstrap
   // =========================================================
   if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js').catch((err) => {
-        console.warn('Service Worker registration skipped:', err.message);
-      });
+    let swRegistration = null;
+    const hadControllerAtBoot = Boolean(navigator.serviceWorker.controller);
+    let swReloadTriggered = false;
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadControllerAtBoot || swReloadTriggered) return;
+      try {
+        const lastReload = Number(sessionStorage.getItem('echidna_sw_reload_ts') || '0');
+        if (Date.now() - lastReload < 10000) return;
+        sessionStorage.setItem('echidna_sw_reload_ts', String(Date.now()));
+      } catch (_e) {}
+      swReloadTriggered = true;
+      window.location.reload();
     });
+
+    window.addEventListener('load', () => {
+      navigator.serviceWorker
+        .register('/sw.js', { updateViaCache: 'none' })
+        .then((reg) => {
+          swRegistration = reg;
+          reg.update().catch(() => {});
+        })
+        .catch((err) => {
+          console.warn('Service Worker registration skipped:', err.message);
+        });
+    });
+
+    const checkSwUpdate = () => {
+      if (swRegistration && !document.hidden) {
+        swRegistration.update().catch(() => {});
+      }
+    };
+    document.addEventListener('visibilitychange', checkSwUpdate);
+    window.addEventListener('pageshow', checkSwUpdate);
   }
 
   if ('speechSynthesis' in window) {
@@ -3036,8 +3210,9 @@ ${calendarSummary}
         updateLive2DToggleUI();
         return;
       }
-      if (live2dPreferred && !activeWardrobeId) {
-        enableLive2DMode({ silent: true });
+      const canLive2DCurrent = !activeWardrobeId || isLive2DSupportedOutfit(activeWardrobeId);
+      if (live2dPreferred && canLive2DCurrent) {
+        enableLive2DMode({ silent: true, outfitId: activeWardrobeId || 'default' });
       } else {
         updateLive2DToggleUI();
       }
@@ -3048,19 +3223,17 @@ ${calendarSummary}
     // Top-bar Live2D <-> Static Sprite toggle button
     const live2dToggleBtn = document.getElementById('live2dToggleBtn');
     if (live2dToggleBtn) {
-      live2dToggleBtn.addEventListener('click', () => {
+      live2dToggleBtn.addEventListener('click', async () => {
         if (live2dActive) {
           live2dPreferred = false;
           saveLive2DPreference(false);
           disableLive2DMode({ silent: false });
-        } else {
-          if (!window.EchidnaLive2D || !window.EchidnaLive2D.isSupported()) {
-            live2dSupported = false;
-            updateLive2DToggleUI();
-            showToast('此裝置不支援 WebGL2，已維持靜態情境立繪');
-            return;
+          if (activeWardrobeId && window.EchidnaWardrobe) {
+            window.EchidnaWardrobe.activateWardrobeItem(activeWardrobeId, { persist: false });
           }
-          if (activeWardrobeId) {
+        } else {
+          const keepLive2DSkin = activeWardrobeId && isLive2DSupportedOutfit(activeWardrobeId);
+          if (activeWardrobeId && !keepLive2DSkin) {
             activeWardrobeId = null;
             window.EchidnaWardrobe?.clearWardrobeSelection({ persist: true });
             updateSceneVisuals(false);
@@ -3069,7 +3242,13 @@ ${calendarSummary}
           }
           live2dPreferred = true;
           saveLive2DPreference(true);
-          enableLive2DMode({ silent: false });
+          const ok = await enableLive2DMode({
+            silent: false,
+            outfitId: keepLive2DSkin ? activeWardrobeId : 'default'
+          });
+          if (!ok) {
+            updateLive2DToggleUI();
+          }
         }
       });
     }
@@ -3323,23 +3502,37 @@ ${calendarSummary}
       isShowingWeatherGreeting = false;
       renderCurrentDialogue(true);
     });
+    updateMuteButtonUI();
     document.getElementById('voicePlayBtn').addEventListener('click', () => {
       if (isPlayingVoice) {
         stopVoicePlayback(false);
+      } else if (isMuted) {
+        showToast('語音目前已關閉，請先點擊右側喇叭開啟');
       } else {
         playCurrentVoice();
       }
     });
     document.getElementById('bgmBtn').addEventListener('click', toggleBGM);
+    const hideDialogueBtn = document.getElementById('hideDialogueBtn');
+    const showDialogueBtn = document.getElementById('showDialogueBtn');
+    const setDialogueHidden = (hidden) => {
+      const stage = document.getElementById('stage');
+      if (stage) stage.classList.toggle('dialogue-hidden', Boolean(hidden));
+      const sec = document.getElementById('dialogueSection');
+      if (sec) sec.setAttribute('aria-hidden', hidden ? 'true' : 'false');
+    };
+    if (hideDialogueBtn) {
+      hideDialogueBtn.addEventListener('click', () => setDialogueHidden(true));
+    }
+    if (showDialogueBtn) {
+      showDialogueBtn.addEventListener('click', () => setDialogueHidden(false));
+    }
     document.getElementById('muteBtn').addEventListener('click', () => {
       isMuted = !isMuted;
-      const btn = document.getElementById('muteBtn');
-      btn.innerHTML = isMuted
-        ? '<i data-lucide="volume-x" class="w-4 h-4 text-rose-500"></i>'
-        : '<i data-lucide="volume-2" class="w-4 h-4"></i>';
-      refreshIcons(btn);
+      saveVoiceMutedPreference(isMuted);
+      updateMuteButtonUI();
       if (isMuted) stopVoicePlayback(false);
-      showToast(isMuted ? '已靜音' : '已取消靜音');
+      showToast(isMuted ? '已關閉語音' : '已開啟語音');
     });
 
     // Delegated events inside drawerBody
@@ -3452,6 +3645,23 @@ ${calendarSummary}
           deferredInstallPrompt = null;
           renderPanelContent('pwa');
         });
+      } else if (btn.id === 'pwaForceRefreshBtn') {
+        btn.disabled = true;
+        showToast('正在清除舊快取並重新載入最新版...');
+        Promise.resolve()
+          .then(async () => {
+            if ('caches' in window) {
+              const keys = await caches.keys();
+              await Promise.all(keys.map((k) => caches.delete(k)));
+            }
+            if ('serviceWorker' in navigator) {
+              const regs = await navigator.serviceWorker.getRegistrations();
+              await Promise.all(regs.map((r) => r.update().catch(() => {})));
+            }
+          })
+          .finally(() => {
+            window.location.reload();
+          });
       } else if (btn.id === 'toggleKeyVisBtn') {
         const inp = document.getElementById('aiKeyInput');
         if (inp) {

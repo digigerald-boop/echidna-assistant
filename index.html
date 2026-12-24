@@ -13,15 +13,15 @@
   <link rel="apple-touch-icon" sizes="192x192" href="/images/icons/app_icon_192.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="/images/icons/app_icon_192.png" />
   <link rel="manifest" href="/manifest.json" />
-  <link rel="stylesheet" href="/css/style.css?v=20261224e" />
+  <link rel="stylesheet" href="/css/style.css?v=20261224r" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script type="module" src="/assets/firebase-client.js?v=20261224e"></script>
-  <script type="module" src="/js/live2d-controller.js?v=20261224e"></script>
-  <script defer src="/js/wardrobe.js?v=20261224e"></script>
-  <script defer src="/js/calendar.js?v=20261224e"></script>
-  <script defer src="/js/app.js?v=20261224e"></script>
+  <script type="module" src="/assets/firebase-client.js?v=20261224r"></script>
+  <script type="module" src="/js/live2d-controller.js?v=20261224r"></script>
+  <script defer src="/js/wardrobe.js?v=20261224r"></script>
+  <script defer src="/js/calendar.js?v=20261224r"></script>
+  <script defer src="/js/app.js?v=20261224r"></script>
 </head>
 <body>
   <div id="ambientBg" class="ambient-bg"></div>
@@ -29,7 +29,9 @@
   <div class="stage-wrapper">
     <main id="stage" class="stage" aria-label="艾姬多娜個人助理主頁">
       <!-- Lazy-loaded WebP Sprite Stage (populated on-demand by wardrobe.js) -->
-      <div id="spriteStage" class="sprite-stage" aria-hidden="true"></div>
+      <div id="spriteStage" class="sprite-stage" aria-hidden="true">
+        <div id="spriteBackdropBlur" class="sprite-backdrop-blur" aria-hidden="true"></div>
+      </div>
 
       <!-- Live2D Animated Video / Soft-Blurred Scene Atmosphere Backdrop & Transparent WebGL2 Foreground -->
       <div id="live2dBackdrop" class="live2d-backdrop" data-mood="day" aria-hidden="true">
@@ -51,7 +53,7 @@
 
       <!-- Subtle top/bottom vignette for crisp UI legibility -->
       <div class="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-slate-950/35 to-transparent z-10"></div>
-      <div class="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-slate-950/45 via-slate-950/15 to-transparent z-10"></div>
+      <div class="bottom-vignette pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-slate-950/45 via-slate-950/15 to-transparent z-10"></div>
 
       <!-- Interactive center poke zone for Head/Face Tap & Shock Easter Egg -->
       <button
@@ -173,8 +175,8 @@
       </header>
 
       <!-- LEFT FLOATING BUTTON (Google Calendar) -->
-      <nav aria-label="左側功能列" class="absolute left-3 top-[40%] z-20 flex flex-col gap-3">
-        <button type="button" data-panel="calendar" class="side-btn glass-btn relative w-[58px] h-[58px] rounded-full flex flex-col items-center justify-center gap-0.5 text-[#1e354d]">
+      <nav aria-label="左側功能列" class="absolute left-3 top-[40%] z-[22] flex flex-col gap-3">
+        <button type="button" data-panel="calendar" class="side-btn glass-btn relative w-[58px] h-[58px] rounded-full flex flex-col items-center justify-center gap-0.5 text-[#1e354d] touch-manipulation cursor-pointer">
           <span id="calendarBadge" class="hidden absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold items-center justify-center shadow">0</span>
           <i data-lucide="calendar-days" class="w-5 h-5"></i>
           <span class="text-[10px] font-semibold leading-none">行事曆</span>
@@ -182,8 +184,8 @@
       </nav>
 
       <!-- RIGHT FLOATING BUTTONS (Kanban + Dressing Room) -->
-      <nav aria-label="右側功能列" class="absolute right-3 top-[33%] z-20 flex flex-col gap-3">
-        <button type="button" data-panel="kanban" class="side-btn glass-btn w-[58px] h-[58px] rounded-full flex flex-col items-center justify-center gap-0.5 text-[#1e354d]">
+      <nav aria-label="右側功能列" class="absolute right-3 top-[33%] z-[22] flex flex-col gap-3">
+        <button type="button" data-panel="kanban" class="side-btn glass-btn w-[58px] h-[58px] rounded-full flex flex-col items-center justify-center gap-0.5 text-[#1e354d] touch-manipulation cursor-pointer">
           <i data-lucide="kanban-square" class="w-5 h-5"></i>
           <span class="text-[10px] font-semibold leading-none">看板</span>
         </button>
@@ -191,7 +193,7 @@
           id="wardrobeOpenBtn"
           type="button"
           title="開啟更衣室切換 9 款服裝造型"
-          class="glass-btn relative w-[58px] h-[58px] rounded-full flex flex-col items-center justify-center gap-0.5 text-[#1e354d]"
+          class="glass-btn relative w-[58px] h-[58px] rounded-full flex flex-col items-center justify-center gap-0.5 text-[#1e354d] touch-manipulation cursor-pointer"
         >
           <span id="wardrobeActiveDot" class="hidden absolute top-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border border-white shadow-sm"></span>
           <span class="text-[18px] leading-none" aria-hidden="true">👗</span>
@@ -238,8 +240,8 @@
       </div>
 
       <!-- BOTTOM VISUAL NOVEL DIALOGUE BOX -->
-      <section class="absolute inset-x-3 pwa-safe-bottom z-20">
-        <!-- Nameplate + BGM Toggle Row -->
+      <section id="dialogueSection" class="dialogue-section absolute inset-x-3 pwa-safe-bottom z-20">
+        <!-- Nameplate + BGM + Hide Toggle Row -->
         <div class="flex items-center justify-between px-1 mb-[-12px] relative z-10">
           <div class="inline-flex items-center gap-2 rounded-full bg-[#243b53] text-white px-3.5 py-1 shadow-md border border-white/25">
             <span class="text-[12px] font-bold tracking-wide">艾姬多娜 ECHIDNA</span>
@@ -251,7 +253,7 @@
               id="nextLineBtn"
               type="button"
               title="換一句對話"
-              class="glass-btn w-8 h-8 rounded-full flex items-center justify-center text-[#1e354d]"
+              class="glass-btn w-8 h-8 rounded-full flex items-center justify-center text-[#1e354d] touch-manipulation cursor-pointer"
             >
               <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
             </button>
@@ -259,9 +261,21 @@
               id="bgmBtn"
               type="button"
               title="切換茶會背景音樂"
-              class="glass-btn w-8 h-8 rounded-full flex items-center justify-center text-[#1e354d]"
+              class="glass-btn w-8 h-8 rounded-full flex items-center justify-center text-[#1e354d] touch-manipulation cursor-pointer"
             >
               <i data-lucide="music" class="w-4 h-4"></i>
+            </button>
+            <button
+              id="hideDialogueBtn"
+              type="button"
+              aria-label="隱藏對話框"
+              title="隱藏對話框以完整顯示畫面"
+              class="glass-btn w-8 h-8 rounded-full flex items-center justify-center text-[#1e354d] touch-manipulation cursor-pointer"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
             </button>
           </div>
         </div>
@@ -297,10 +311,12 @@
             <button
               id="muteBtn"
               type="button"
-              aria-label="靜音切換"
+              aria-label="語音開關（目前預設關閉）"
+              aria-pressed="true"
+              title="目前語音已關閉（點擊開啟語音）"
               class="w-7 h-7 rounded-full text-slate-700 hover:bg-slate-200/70 flex items-center justify-center transition shrink-0"
             >
-              <i id="muteIcon" data-lucide="volume-2" class="w-4 h-4"></i>
+              <i id="muteIcon" data-lucide="volume-x" class="w-4 h-4 text-rose-500"></i>
             </button>
           </div>
 
@@ -325,6 +341,20 @@
           </form>
         </div>
       </section>
+
+      <!-- Floating restore pill when dialogue box is hidden -->
+      <button
+        id="showDialogueBtn"
+        type="button"
+        aria-label="顯示對話框"
+        title="顯示艾姬多娜對話框"
+        class="dialogue-restore-pill"
+      >
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+        </svg>
+        <span>對話</span>
+      </button>
 
       <!-- DRAWER BACKDROP & SLIDE-UP WORK PANEL -->
       <div id="drawerBackdrop" class="drawer-backdrop"></div>
@@ -386,7 +416,7 @@
               class="wardrobe-restore-btn"
             >
               <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-              <span>恢復首頁自動模式</span>
+              <span>恢復預設造型（首頁自動模式）</span>
             </button>
           </div>
         </div>

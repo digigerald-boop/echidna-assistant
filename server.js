@@ -726,6 +726,278 @@ async function handleApiTts(req, res) {
   );
 }
 
+const WATCH_WEATHER_KEYWORDS = /天氣|下雨|降雨|雨傘|帶傘|穿搭|穿什麼|氣溫|幾度|冷不冷|熱不熱|風大|氣候/;
+const WATCH_WEATHER_CACHE_MS = 10 * 60 * 1000;
+let cachedTaipeiWeather = { summary: '', fetchedAt: 0 };
+
+function timingSafeTokenEqual(provided, expected) {
+  if (typeof provided !== 'string' || typeof expected !== 'string' || !provided || !expected) {
+    return false;
+  }
+  const a = crypto.createHash('sha256').update(provided, 'utf8').digest();
+  const b = crypto.createHash('sha256').update(expected, 'utf8').digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+function extractWatchToken(req) {
+  const headerToken = req.headers['x-watch-token'];
+  if (typeof headerToken === 'string' && headerToken.trim()) {
+    return headerToken.trim();
+  }
+  const authHeader = req.headers.authorization || '';
+  if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+    return authHeader.slice(7).trim();
+  }
+  return '';
+}
+
+function formatTaipeiDateTime(date = new Date()) {
+  try {
+    return new Intl.DateTimeFormat('zh-TW', {
+      timeZone: 'Asia/Taipei',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      weekday: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    }).format(date);
+  } catch (_err) {
+    return date.toISOString();
+  }
+}
+
+function describeWmoCode(code) {
+  if (code === 0) return '晴朗';
+  if ([1, 2, 3].includes(code)) return '多雲';
+  if ([45, 48].includes(code)) return '有霧';
+  if ([51, 53, 55, 56, 57].includes(code)) return '毛毛雨';
+  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return '有雨';
+  if ([95, 96, 99].includes(code)) return '雷雨';
+  return '多雲時陰';
+}
+
+async function fetchTaipeiWeatherSummary() {
+  const now = Date.now();
+  if (cachedTaipeiWeather.summary && now - cachedTaipeiWeather.fetchedAt < WATCH_WEATHER_CACHE_MS) {
+    return cachedTaipeiWeather.summary;
+  }
+  try {
+    const url =
+      'https://api.open-meteo.com/v1/forecast?latitude=25.033&longitude=121.5654' +
+      '&current=temperature_2m,weather_code' +
+      '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+      '&timezone=Asia%2FTaipei&forecast_days=1';
+    const upstream = await fetch(url, { signal: AbortSignal.timeout(1500) });
+    if (!upstream.ok) return cachedTaipeiWeather.summary || '';
+    const data = await upstream.json();
+    const curTemp = Math.round(Number(data?.current?.temperature_2m));
+    const desc = describeWmoCode(Number(data?.current?.weather_code));
+    const tMax = Math.round(Number(data?.daily?.temperature_2m_max?.[0]));
+    const tMin = Math.round(Number(data?.daily?.temperature_2m_min?.[0]));
+    const rain = Math.round(Number(data?.daily?.precipitation_probability_max?.[0] ?? 0));
+    if (!Number.isFinite(curTemp)) return cachedTaipeiWeather.summary || '';
+    const summary = `台北目前 ${curTemp} 度（${desc}），今日氣溫 ${tMin} 到 ${tMax} 度，最高降雨機率 ${rain}%`;
+    cachedTaipeiWeather = { summary, fetchedAt: now };
+    return summary;
+  } catch (_err) {
+    return cachedTaipeiWeather.summary || '';
+  }
+}
+
+function buildWatchSystemInstruction(taipeiTimeStr, weatherLine) {
+  return [
+    '你是《Re:從零開始的異世界生活》的強欲魔女「艾姬多娜（Echidna）」，同時是使用者專屬的貼身個人助理。',
+    '性格：聰明優雅、求知慾旺盛，語氣帶著一點溫柔與小調皮的關心，對使用者親切自然（自稱「我」，稱呼對方「你」）。',
+    `現在台北時間：${taipeiTimeStr}。`,
+    weatherLine ? `即時天氣參考：${weatherLine}。` : '',
+    '【Apple Watch 語音回覆規則 — 務必嚴格遵守】',
+    '1. 全程只使用自然流暢的「繁體中文（台灣用語）」口語回覆，不要夾雜日文或雙語對照。',
+    '2. 因為這是在 Apple Watch 上用語音播放，回覆請務必精簡實用，控制在 1 到 3 句話以內（總字數約 30 到 95 字），直接回答重點。',
+    '3. 嚴禁使用任何 Markdown 符號（例如 **、*、#、- 條列、反引號）、Emoji、顏文字或括號動作描寫（例如（微笑）），只輸出適合直接語音朗讀的純文字句子。'
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+function sanitizeWatchReply(rawText) {
+  if (typeof rawText !== 'string') return '';
+  return rawText
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/^\s*[-*+•]\s+/gm, '')
+    .replace(/(\*\*|__|\*|~~)/g, '')
+    .replace(/[（(][^）)]{1,14}[）)]/g, (match) =>
+      /[笑嘆搖點眨輕微低抬歪思考頓停語氣]/.test(match) ? '' : match
+    )
+    .replace(/\p{Extended_Pictographic}/gu, '')
+    .replace(/\r?\n+/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+function extractGeminiText(jsonRes) {
+  const parts = jsonRes?.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts)) return '';
+  return parts
+    .filter((p) => p && typeof p.text === 'string')
+    .map((p) => p.text)
+    .join('\n')
+    .trim();
+}
+
+async function handleApiWatchChat(req, res) {
+  const expectedWatchToken = (process.env.WATCH_API_TOKEN || '').trim();
+  if (!expectedWatchToken) {
+    return sendJson(res, 503, {
+      ok: false,
+      error: 'WATCH_TOKEN_NOT_CONFIGURED',
+      reply: '伺服器尚未設定手錶驗證金鑰，請先在 Cloud Run 環境變數中設定 WATCH_API_TOKEN。'
+    });
+  }
+
+  const providedToken = extractWatchToken(req);
+  if (!timingSafeTokenEqual(providedToken, expectedWatchToken)) {
+    return sendJson(res, 401, {
+      ok: false,
+      error: 'UNAUTHORIZED_WATCH_TOKEN',
+      reply: '手錶驗證金鑰不正確，請確認捷徑標頭裡的 X-Watch-Token 設定。'
+    });
+  }
+
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    return sendJson(res, 503, {
+      ok: false,
+      error: 'SERVER_GEMINI_KEY_NOT_CONFIGURED',
+      reply: '伺服器尚未設定 Gemini 金鑰，請先在 Cloud Run 環境變數中填入 GEMINI_API_KEY。'
+    });
+  }
+
+  let body;
+  try {
+    body = await readJsonBody(req);
+  } catch (err) {
+    return sendJson(res, err.statusCode || 400, {
+      ok: false,
+      error: 'BAD_REQUEST',
+      reply: '手錶傳來的資料格式不正確，請檢查捷徑中的 JSON 欄位設定。'
+    });
+  }
+
+  const rawMessage =
+    typeof body.message === 'string'
+      ? body.message
+      : typeof body.text === 'string'
+        ? body.text
+        : typeof body.prompt === 'string'
+          ? body.prompt
+          : typeof body.query === 'string'
+            ? body.query
+            : '';
+  const message = rawMessage.trim().slice(0, 1000);
+  if (!message) {
+    return sendJson(res, 400, {
+      ok: false,
+      error: 'EMPTY_MESSAGE',
+      reply: '我剛剛沒有聽清楚你的問題，再對著手錶說一次好嗎？'
+    });
+  }
+
+  const requestedModel =
+    typeof body.model === 'string' && MODEL_ID_REGEX.test(body.model.trim())
+      ? body.model.trim()
+      : FALLBACK_MODELS[0];
+
+  const weatherLine = WATCH_WEATHER_KEYWORDS.test(message)
+    ? await fetchTaipeiWeatherSummary()
+    : '';
+  const systemInstruction = buildWatchSystemInstruction(formatTaipeiDateTime(), weatherLine);
+
+  const payloadObj = {
+    contents: [{ role: 'user', parts: [{ text: message }] }],
+    system_instruction: { parts: [{ text: systemInstruction }] },
+    generationConfig: {
+      temperature: 0.7,
+      maxOutputTokens: 260
+    }
+  };
+  const requestBody = JSON.stringify(payloadObj);
+
+  const modelQueue = [
+    requestedModel,
+    ...FALLBACK_MODELS.filter((m) => m !== requestedModel)
+  ];
+
+  let lastStatus = 502;
+  let lastMessage = '所有備援模型目前皆忙碌，請稍後再試';
+
+  for (let i = 0; i < modelQueue.length; i++) {
+    const candidateModel = modelQueue[i];
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent`;
+    try {
+      const upstream = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey
+        },
+        body: requestBody,
+        signal: AbortSignal.timeout(8000)
+      });
+      const jsonRes = await upstream.json().catch(() => ({}));
+      if (upstream.ok) {
+        const cleanReply = sanitizeWatchReply(extractGeminiText(jsonRes));
+        if (cleanReply) {
+          return sendJson(res, 200, {
+            ok: true,
+            reply: cleanReply,
+            model: candidateModel,
+            timestamp: new Date().toISOString()
+          });
+        }
+        lastStatus = 502;
+        lastMessage = '模型未回傳有效文字內容';
+        continue;
+      }
+      lastStatus = upstream.status;
+      lastMessage = (jsonRes && jsonRes.error && jsonRes.error.message) || `HTTP ${upstream.status}`;
+      const isRetryable =
+        [404, 429, 500, 502, 503, 504].includes(upstream.status) ||
+        /high demand|overloaded|unavailable|quota|rate|resource_exhausted|not found/i.test(lastMessage);
+      if (!isRetryable) {
+        return sendJson(
+          res,
+          upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502,
+          {
+            ok: false,
+            error: 'GEMINI_UPSTREAM_ERROR',
+            message: lastMessage,
+            reply: '艾姬多娜暫時無法連線到知識庫，請稍後再試一次。'
+          }
+        );
+      }
+    } catch (err) {
+      lastStatus = 504;
+      lastMessage = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  return sendJson(
+    res,
+    lastStatus >= 400 && lastStatus < 600 ? lastStatus : 503,
+    {
+      ok: false,
+      error: 'GEMINI_UNAVAILABLE',
+      message: lastMessage,
+      reply: '現在線路有點忙碌，艾姬多娜稍微喘口氣，過幾秒再問我吧。'
+    }
+  );
+}
+
 const server = http.createServer(async (req, res) => {
   const reqUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   const pathname = reqUrl.pathname;
@@ -738,9 +1010,13 @@ const server = http.createServer(async (req, res) => {
     const serverGeminiEnabled = Boolean(
       process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim()
     );
+    const watchTokenEnabled = Boolean(
+      process.env.WATCH_API_TOKEN && process.env.WATCH_API_TOKEN.trim()
+    );
     const googleClientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
     return sendJson(res, 200, {
       serverGeminiEnabled,
+      watchApiEnabled: serverGeminiEnabled && watchTokenEnabled,
       googleClientId,
       fallbackModels: FALLBACK_MODELS,
       firebaseConfig: PUBLIC_FIREBASE_CONFIG
@@ -753,6 +1029,10 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'POST' && pathname === '/api/tts') {
     return handleApiTts(req, res);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/watch/chat') {
+    return handleApiWatchChat(req, res);
   }
 
   // Root PWA & HTML endpoints

@@ -751,6 +751,18 @@ function extractWatchToken(req) {
   return '';
 }
 
+function extractCallerGeminiKey(req) {
+  const candidates = [req.headers['x-gemini-key'], req.headers['x-goog-api-key']];
+  for (const val of candidates) {
+    if (typeof val === 'string' && val.trim()) {
+      return val.trim();
+    }
+  }
+  return '';
+}
+
+const GEMINI_KEY_FORMAT_REGEX = /^[\x21-\x7E]{16,200}$/;
+
 function formatTaipeiDateTime(date = new Date()) {
   try {
     return new Intl.DateTimeFormat('zh-TW', {
@@ -850,30 +862,42 @@ function extractGeminiText(jsonRes) {
 }
 
 async function handleApiWatchChat(req, res) {
+  const callerGeminiKey = extractCallerGeminiKey(req);
+  const serverGeminiKey = (process.env.GEMINI_API_KEY || '').trim();
   const expectedWatchToken = (process.env.WATCH_API_TOKEN || '').trim();
-  if (!expectedWatchToken) {
-    return sendJson(res, 503, {
-      ok: false,
-      error: 'WATCH_TOKEN_NOT_CONFIGURED',
-      reply: '伺服器尚未設定手錶驗證金鑰，請先在 Cloud Run 環境變數中設定 WATCH_API_TOKEN。'
-    });
-  }
 
-  const providedToken = extractWatchToken(req);
-  if (!timingSafeTokenEqual(providedToken, expectedWatchToken)) {
+  let apiKey = '';
+  if (callerGeminiKey) {
+    if (!GEMINI_KEY_FORMAT_REGEX.test(callerGeminiKey)) {
+      return sendJson(res, 400, {
+        ok: false,
+        error: 'INVALID_GEMINI_KEY',
+        reply: '捷徑標頭裡的 X-Gemini-Key 格式不正確，請確認沒有多餘空格或換行。'
+      });
+    }
+    apiKey = callerGeminiKey;
+  } else if (serverGeminiKey) {
+    if (!expectedWatchToken) {
+      return sendJson(res, 503, {
+        ok: false,
+        error: 'WATCH_TOKEN_NOT_CONFIGURED',
+        reply: '伺服器尚未設定手錶驗證金鑰，請在捷徑標頭加入 X-Gemini-Key，或於後端設定 WATCH_API_TOKEN。'
+      });
+    }
+    const providedToken = extractWatchToken(req);
+    if (!timingSafeTokenEqual(providedToken, expectedWatchToken)) {
+      return sendJson(res, 401, {
+        ok: false,
+        error: 'UNAUTHORIZED_WATCH_TOKEN',
+        reply: '手錶驗證金鑰不正確，請確認捷徑標頭裡的 X-Watch-Token 設定。'
+      });
+    }
+    apiKey = serverGeminiKey;
+  } else {
     return sendJson(res, 401, {
       ok: false,
-      error: 'UNAUTHORIZED_WATCH_TOKEN',
-      reply: '手錶驗證金鑰不正確，請確認捷徑標頭裡的 X-Watch-Token 設定。'
-    });
-  }
-
-  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
-  if (!apiKey) {
-    return sendJson(res, 503, {
-      ok: false,
-      error: 'SERVER_GEMINI_KEY_NOT_CONFIGURED',
-      reply: '伺服器尚未設定 Gemini 金鑰，請先在 Cloud Run 環境變數中填入 GEMINI_API_KEY。'
+      error: 'MISSING_GEMINI_KEY',
+      reply: '缺少 Gemini 金鑰，請在手錶捷徑的標頭加入 X-Gemini-Key。'
     });
   }
 
@@ -969,14 +993,20 @@ async function handleApiWatchChat(req, res) {
         [404, 429, 500, 502, 503, 504].includes(upstream.status) ||
         /high demand|overloaded|unavailable|quota|rate|resource_exhausted|not found/i.test(lastMessage);
       if (!isRetryable) {
+        const isAuthError =
+          upstream.status === 401 ||
+          upstream.status === 403 ||
+          /api[_ ]?key|permission|invalid argument/i.test(lastMessage);
         return sendJson(
           res,
           upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502,
           {
             ok: false,
-            error: 'GEMINI_UPSTREAM_ERROR',
+            error: isAuthError ? 'INVALID_GEMINI_KEY' : 'GEMINI_UPSTREAM_ERROR',
             message: lastMessage,
-            reply: '艾姬多娜暫時無法連線到知識庫，請稍後再試一次。'
+            reply: isAuthError
+              ? '這組 Gemini 金鑰似乎無效或沒有權限，請檢查捷徑標頭中的 X-Gemini-Key 是否複製完整。'
+              : '艾姬多娜暫時無法連線到知識庫，請稍後再試一次。'
           }
         );
       }
@@ -1016,7 +1046,8 @@ const server = http.createServer(async (req, res) => {
     const googleClientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
     return sendJson(res, 200, {
       serverGeminiEnabled,
-      watchApiEnabled: serverGeminiEnabled && watchTokenEnabled,
+      watchApiEnabled: true,
+      watchApiMode: serverGeminiEnabled && watchTokenEnabled ? 'server-token' : 'header-key',
       googleClientId,
       fallbackModels: FALLBACK_MODELS,
       firebaseConfig: PUBLIC_FIREBASE_CONFIG

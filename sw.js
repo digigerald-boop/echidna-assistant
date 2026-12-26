@@ -1,4 +1,4 @@
-const STATIC_CACHE = 'echidna-static-v27';
+const STATIC_CACHE = 'echidna-static-v28';
 const IMAGE_CACHE = 'echidna-images-v16';
 
 // Core shell only — backgrounds, wardrobe outfits, JP classroom images/packs, and Live2D PNGs are lazily cached on demand.
@@ -9,7 +9,7 @@ const STATIC_SHELL = [
   '/js/live2d-controller.js?v=20261224s',
   '/js/wardrobe.js?v=20261224s',
   '/js/calendar.js?v=20261224s',
-  '/js/app.js?v=20261224s',
+  '/js/app.js?v=20261226b',
   '/js/jp-classroom.js?v=20261224s',
   '/assets/firebase-client.js?v=20261224s',
   '/data/greetings.json',

@@ -2754,25 +2754,139 @@
       const doingKanban = appData.kanban
         .filter((k) => k.col !== 'done')
         .map((k) => `[${k.col === 'doing' ? '進行中' : '待辦'}] ${k.title}`);
+      const doneKanban = appData.kanban
+        .filter((k) => k.col === 'done')
+        .slice(0, 8)
+        .map((k) => `[已完成] ${k.title}`);
       const calendarSummary = window.EchidnaCalendar
         ? window.EchidnaCalendar.getTodaySummaryForPrompt()
         : '尚無行事曆資料。';
 
       ctx += `
-以下是使用者目前的個人行程與看板任務（只有在對方問到或相關時自然引用）：
+以下是使用者目前的個人行程與看板任務（只有在對方問到、要求操作看板或相關時自然引用）：
 - Google 行事曆：
 ${calendarSummary}
-- 看板進行中／待辦：${doingKanban.length ? doingKanban.join('；') : '目前無待辦卡片'}`;
+- 看板進行中／待辦：${doingKanban.length ? doingKanban.join('；') : '目前無待辦卡片'}${doneKanban.length ? `\n- 看板近期已完成：${doneKanban.join('；')}` : ''}`;
     }
 
     ctx += `
 請嚴格只回傳 JSON 物件，格式為：
-{"jp":"自然的日文回覆（1到2句，適合語音朗讀，不要加括號動作描寫）","zh":"對應的繁體中文翻譯（1到2句）","mood":"auto 或 study 或 shock"}
+{"jp":"自然的日文回覆（1到2句，適合語音朗讀，不要加括號動作描寫）","zh":"對應的繁體中文翻譯（1到2句）","mood":"auto 或 study 或 shock","kanbanActions":[]}
 規則：
 - 討論工作、行程、看板或深入分析時 mood 填 "study"；
 - 被開玩笑、誇獎、偷襲或驚訝情境時 mood 填 "shock"；
-- 其餘日常聊天填 "auto"。`;
+- 其餘日常聊天填 "auto"。
+- 【看板自動寫入規則（kanbanActions）】：
+  1. 只有當使用者明確要求「記錄一件事、記一下、加入待辦／看板、標記完成、移到進行中、從看板刪除」時，才在 kanbanActions 陣列填入對應指令；一般聊天、閒聊、問天氣或單純查詢待辦清單時，kanbanActions 一律留空陣列 []。
+  2. 新增卡片：{"type":"add","title":"簡潔明確的繁體中文任務標題","col":"todo"}（若對方說正在做則 col 填 "doing"）。
+  3. 變更狀態：{"type":"move","title":"現有卡片標題或關鍵字","col":"done 或 doing 或 todo"}。
+  4. 刪除卡片：{"type":"delete","title":"現有卡片標題或關鍵字"}。
+  5. 若一次要求記錄多件事，可在 kanbanActions 放入多筆（最多 5 筆），並在 jp/zh 回覆中自然告知已寫入看板。`;
     return ctx;
+  }
+
+  function normalizeKanbanMatch(text) {
+    return String(text || '')
+      .toLowerCase()
+      .replace(/[\s\-_•·、，。,.!?！？「」『』()（）\[\]]+/g, '');
+  }
+
+  function findKanbanCardByTitle(title) {
+    if (!Array.isArray(appData.kanban) || !appData.kanban.length) return null;
+    const rawTarget = String(title || '').trim().toLowerCase();
+    const normTarget = normalizeKanbanMatch(title);
+    if (!rawTarget && !normTarget) return null;
+
+    // 1. Exact match first
+    let found = appData.kanban.find((k) => {
+      const kt = String(k?.title || '').trim().toLowerCase();
+      return kt === rawTarget || (normTarget && normalizeKanbanMatch(kt) === normTarget);
+    });
+    if (found) return found;
+
+    // 2. Substring match (prefer active/non-done cards first)
+    const ordered = [
+      ...appData.kanban.filter((k) => k.col !== 'done'),
+      ...appData.kanban.filter((k) => k.col === 'done')
+    ];
+    found = ordered.find((k) => {
+      const normCard = normalizeKanbanMatch(k?.title || '');
+      return normCard && normTarget && (normCard.includes(normTarget) || normTarget.includes(normCard));
+    });
+    return found || null;
+  }
+
+  function applyAiKanbanActions(actions) {
+    if (!Array.isArray(actions) || actions.length === 0) return [];
+    if (!Array.isArray(appData.kanban)) appData.kanban = [];
+
+    const validCols = new Set(['todo', 'doing', 'done']);
+    const colLabelMap = { todo: '待辦', doing: '進行中', done: '已完成' };
+    const applied = [];
+
+    actions.slice(0, 5).forEach((act, idx) => {
+      if (!act || typeof act !== 'object') return;
+      const type = String(act.type || '').trim().toLowerCase();
+      const title = String(act.title || '').trim().slice(0, 120);
+      const col = validCols.has(act.col) ? act.col : null;
+      if (!title) return;
+
+      if (type === 'add') {
+        const targetCol = col || 'todo';
+        const normNew = normalizeKanbanMatch(title);
+        const existing = appData.kanban.find(
+          (k) => k && k.col !== 'done' && normalizeKanbanMatch(k.title) === normNew
+        );
+        if (existing) {
+          if (existing.col !== targetCol) {
+            existing.col = targetCol;
+            applied.push({ type: 'move', title: existing.title, col: targetCol, label: colLabelMap[targetCol] });
+          }
+          return;
+        }
+        appData.kanban.unshift({
+          id: 'k' + Date.now() + '_' + idx,
+          title,
+          col: targetCol
+        });
+        applied.push({ type: 'add', title, col: targetCol, label: colLabelMap[targetCol] });
+      } else if (type === 'move') {
+        const card = findKanbanCardByTitle(title);
+        if (!card) return;
+        const targetCol = col || 'done';
+        if (card.col !== targetCol) {
+          card.col = targetCol;
+          applied.push({ type: 'move', title: card.title, col: targetCol, label: colLabelMap[targetCol] });
+        }
+      } else if (type === 'delete') {
+        const card = findKanbanCardByTitle(title);
+        if (!card) return;
+        appData.kanban = appData.kanban.filter((k) => k.id !== card.id);
+        applied.push({ type: 'delete', title: card.title });
+      }
+    });
+
+    if (applied.length > 0) {
+      saveState({ immediate: true });
+      if (activePanel === 'kanban' || activePanel === 'account') {
+        renderPanelContent(activePanel);
+      }
+      if (applied.length === 1) {
+        const one = applied[0];
+        const shortTitle = one.title.length > 18 ? one.title.slice(0, 18) + '…' : one.title;
+        if (one.type === 'add') {
+          showToast(`已寫入看板（${one.label}）：${shortTitle}`);
+        } else if (one.type === 'move') {
+          showToast(`已更新看板（${one.label}）：${shortTitle}`);
+        } else if (one.type === 'delete') {
+          showToast(`已從看板移除：${shortTitle}`);
+        }
+      } else {
+        showToast(`已同步更新看板（共 ${applied.length} 項）`);
+      }
+    }
+
+    return applied;
   }
 
   async function callGeminiJson({
@@ -2825,7 +2939,19 @@ ${calendarSummary}
             properties: {
               jp: { type: 'STRING' },
               zh: { type: 'STRING' },
-              mood: { type: 'STRING', enum: ['auto', 'study', 'shock'] }
+              mood: { type: 'STRING', enum: ['auto', 'study', 'shock'] },
+              kanbanActions: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    type: { type: 'STRING', enum: ['add', 'move', 'delete'] },
+                    title: { type: 'STRING' },
+                    col: { type: 'STRING', enum: ['todo', 'doing', 'done'] }
+                  },
+                  required: ['type', 'title']
+                }
+              }
             },
             required: ['jp', 'zh', 'mood']
           },
@@ -2905,6 +3031,7 @@ ${calendarSummary}
       jp: parsed && parsed.jp ? String(parsed.jp).trim() : cleanText,
       zh: parsed && parsed.zh ? String(parsed.zh).trim() : cleanText,
       mood: parsed && parsed.mood ? String(parsed.mood).trim() : 'auto',
+      kanbanActions: parsed && Array.isArray(parsed.kanbanActions) ? parsed.kanbanActions : [],
       usedModel
     };
   }
@@ -2944,7 +3071,7 @@ ${calendarSummary}
     ];
 
     try {
-      const { jp, zh, mood } = await callGeminiJson({
+      const { jp, zh, mood, kanbanActions } = await callGeminiJson({
         systemInstruction: systemPrompt,
         contents,
         useLocalKey,
@@ -2959,6 +3086,10 @@ ${calendarSummary}
       chatHistory.push({ role: 'model', raw: JSON.stringify({ jp, zh, mood }), display: zh });
       if (chatHistory.length > 20) chatHistory = chatHistory.slice(-20);
       saveChatHistory();
+
+      if (Array.isArray(kanbanActions) && kanbanActions.length > 0) {
+        applyAiKanbanActions(kanbanActions);
+      }
 
       if (inputEl) inputEl.value = '';
 

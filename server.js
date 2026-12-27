@@ -392,7 +392,19 @@ async function handleApiChat(req, res) {
           properties: {
             jp: { type: 'STRING' },
             zh: { type: 'STRING' },
-            mood: { type: 'STRING', enum: ['auto', 'study', 'shock'] }
+            mood: { type: 'STRING', enum: ['auto', 'study', 'shock'] },
+            kanbanActions: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  type: { type: 'STRING', enum: ['add', 'move', 'delete'] },
+                  title: { type: 'STRING' },
+                  col: { type: 'STRING', enum: ['todo', 'doing', 'done'] }
+                },
+                required: ['type', 'title']
+              }
+            }
           },
           required: ['jp', 'zh', 'mood']
         },

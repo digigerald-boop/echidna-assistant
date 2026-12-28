@@ -289,6 +289,36 @@
         "jp": "ひゃっ、冷たくて気持ちいい！ほら、君も熱中症になる前に一口食べていくかい？",
         "zh": "呀，冰冰涼涼的好舒服！來，你也趁中暑前吃一口降降溫吧？"
       }
+    },
+    {
+      "id": "burgundy_lace_set",
+      "name": "酒紅蕾絲兩截式",
+      "subtitle": "暗紅玫瑰腿環・活力版",
+      "image": "/images/wardrobe/burgundy_lace_set.webp?v=20261228c",
+      "filter": "",
+      "themeColor": "#591d2b",
+      "statusLabel": "酒紅魅力",
+      "live2dSkin": false,
+      "transparentSprite": true,
+      "quote": {
+        "jp": "じゃーん！深紅のレースは情熱的で素敵だろう？たまにはこれくらい大胆な私も楽しんでおくれよ。",
+        "zh": "將將！酒紅色蕾絲既熱情又迷人吧？偶爾也好好欣賞一下這麼大膽又有活力的我喔。"
+      }
+    },
+    {
+      "id": "white_lace_sidetie_back",
+      "name": "純白側綁帶背影",
+      "subtitle": "高衩側綁帶・薄紗回眸",
+      "image": "/images/wardrobe/white_lace_sidetie_back.webp?v=20261228c",
+      "filter": "",
+      "themeColor": "#273752",
+      "statusLabel": "純白側綁帶",
+      "live2dSkin": false,
+      "transparentSprite": true,
+      "quote": {
+        "jp": "おや、サイドのリボンに気づいたのかい？ふふ、特別に用意したデザインだから、しっかり目に焼き付けてね。",
+        "zh": "哎呀，注意到腰側的白色蝴蝶結綁帶了嗎？呵呵，這可是特別準備的款式，要好好記在心裡喔。"
+      }
     }
   ]
 }

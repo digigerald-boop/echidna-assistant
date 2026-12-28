@@ -141,6 +141,34 @@
         "jp": "ふふ、今日はもう部屋でゆっくり休もうか。このクッションを抱えていると、なんだか落ち着くんだよね。おやすみ。",
         "zh": "呵呵，今天就早點回房間好好休息吧。抱著這個抱枕總覺得特別安心呢……晚安喔。"
       }
+    },
+    {
+      "id": "gym_mesh_selfie",
+      "name": "健身房自拍",
+      "subtitle": "黑透膚網紗運動連身衣",
+      "image": "/images/wardrobe/gym_mesh_selfie.webp?v=20261228a",
+      "filter": "brightness(1.02) contrast(1.03) saturate(1.04)",
+      "themeColor": "#2a2b2e",
+      "statusLabel": "健身打卡",
+      "live2dSkin": false,
+      "quote": {
+        "jp": "はいチーズ！今日のトレーニングもバッチリだよ。君もサボらずに一緒に汗を流そうか？",
+        "zh": "茄子！今天的訓練也完美達標囉。你也別偷懶，要不要一起來流點汗呢？"
+      }
+    },
+    {
+      "id": "night_lace_lounge",
+      "name": "夜色蕾絲沙發",
+      "subtitle": "侘寂微光・黑透膚晨袍",
+      "image": "/images/wardrobe/night_lace_lounge.webp?v=20261228a",
+      "filter": "brightness(0.98) contrast(1.04) saturate(1.03)",
+      "themeColor": "#1c1b18",
+      "statusLabel": "微光夜話",
+      "live2dSkin": false,
+      "quote": {
+        "jp": "静かな夜だね……温かい灯りの下で、今夜は二人きりでゆっくりおしゃべりしようか。",
+        "zh": "真是安靜的夜晚呢……在溫暖的微光下，今晚就我們兩個人慢慢聊聊天吧。"
+      }
     }
   ]
 }

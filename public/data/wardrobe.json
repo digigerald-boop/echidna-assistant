@@ -145,10 +145,10 @@
     {
       "id": "gym_mesh_selfie",
       "name": "健身房自拍",
-      "subtitle": "黑透膚網紗運動連身衣",
-      "image": "/images/wardrobe/gym_mesh_selfie.webp?v=20261228a",
+      "subtitle": "酒紅透膚網紗運動連身衣",
+      "image": "/images/wardrobe/gym_mesh_selfie.webp?v=20261228g",
       "filter": "brightness(1.02) contrast(1.03) saturate(1.04)",
-      "themeColor": "#2a2b2e",
+      "themeColor": "#4a1d28",
       "statusLabel": "健身打卡",
       "live2dSkin": false,
       "quote": {

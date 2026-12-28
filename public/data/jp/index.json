@@ -1,7 +1,7 @@
 {
-  "version": "1.0.0",
-  "updatedAt": "2026-12-24",
-  "totalPhrases": 400,
+  "version": "1.1.0",
+  "updatedAt": "2026-12-28",
+  "totalPhrases": 433,
   "packs": [
     {
       "id": "01_travel_hotel",
@@ -38,6 +38,15 @@
       "file": "/data/jp/04_live_concert.json",
       "count": 100,
       "tags": ["ticket", "venue", "mc", "call", "encore", "after"]
+    },
+    {
+      "id": "05_lyrics",
+      "title": "歌詞精選",
+      "subtitle": "從精選日文歌詞學擬聲詞、語感與 N4–N2 核心文法",
+      "icon": "🎵",
+      "file": "/data/jp/05_lyrics.json",
+      "count": 33,
+      "tags": ["lyrics_healing", "lyrics_poetic", "lyrics_rain"]
     }
   ]
 }

@@ -43,7 +43,10 @@
     mc: '偶像 MC',
     call: '打 Call',
     encore: '安可',
-    after: '散場感想'
+    after: '散場感想',
+    lyrics_healing: '治癒成長',
+    lyrics_poetic: '擬聲詩意',
+    lyrics_rain: '雨中思念'
   };
 
   let indexData = null;
@@ -90,7 +93,7 @@
           activePackId: state.activePackId,
           currentIndex: state.currentIndex,
           hideKana: state.hideKana,
-          masteredIds: Array.from(state.masteredIds).slice(-400)
+          masteredIds: Array.from(state.masteredIds).slice(-600)
         })
       );
     } catch (_err) {}

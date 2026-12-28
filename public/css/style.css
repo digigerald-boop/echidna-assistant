@@ -1185,11 +1185,15 @@ html, body {
   transform: scale(1.05);
 }
 
-/* 4 Topic Pack Tabs */
+/* Topic Pack Tabs (2-column grid; odd trailing pack spans full width cleanly) */
 .jp-pack-tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 7px;
+}
+
+.jp-pack-tabs > .jp-pack-tab:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 .jp-pack-tab {

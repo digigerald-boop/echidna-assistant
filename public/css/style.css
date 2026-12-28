@@ -112,18 +112,18 @@ html, body {
   user-select: none;
 }
 
-/* Preserve full 9:16 height & width of all 9 wardrobe outfits with zero cropping on mobile viewports */
+/* Preserve full height & width of all wardrobe outfits with zero cropping and clear top HUD on mobile viewports */
 .sprite-layer.is-wardrobe {
   object-fit: contain;
-  object-position: center center;
+  object-position: center 62%;
   -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 3.5%, #000 96.5%, transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 0%, #000 3.5%, #000 96.5%, transparent 100%);
 }
 
 .sprite-layer.is-transparent-sprite {
   object-fit: contain;
-  object-position: center bottom;
-  padding: 50px 0 12px;
+  object-position: center top;
+  padding: calc(124px + env(safe-area-inset-top, 0px)) 6px calc(16px + env(safe-area-inset-bottom, 0px));
   -webkit-mask-image: none;
   mask-image: none;
   filter: drop-shadow(0 14px 26px rgba(10, 18, 34, 0.45));

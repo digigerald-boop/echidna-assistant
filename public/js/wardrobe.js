@@ -261,7 +261,8 @@
       img.src = item.image;
     }
 
-    img.style.filter = item.filter || '';
+    img.classList.toggle('is-transparent-sprite', Boolean(item.transparentSprite));
+    img.style.filter = item.transparentSprite ? '' : (item.filter || '');
     return { img, isNew, layerKey };
   }
 
@@ -285,7 +286,7 @@
       activateClasses();
     }
 
-    if (item.image) {
+    if (item.image && !item.transparentSprite) {
       if (ambientBgEl) {
         ambientBgEl.style.backgroundImage = `url("${item.image}")`;
       }

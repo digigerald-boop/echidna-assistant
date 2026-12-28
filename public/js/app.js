@@ -299,7 +299,7 @@
     });
     // Retry muted autoplay after first touch/pointer gesture (e.g., iOS Low Power Mode)
     const resumeOnGesture = () => {
-      if (live2dActive && !document.hidden && video.dataset.videoSrc && video.paused) {
+      if ((live2dActive || isTransparentWardrobeActive()) && !document.hidden && video.dataset.videoSrc && video.paused) {
         video.muted = true;
         video.play().catch(() => {});
       }
@@ -312,7 +312,7 @@
     const backdrop = document.getElementById('live2dBackdrop');
     if (!video) return;
     const desiredSrc = video.dataset.desiredVideoSrc || '';
-    const shouldPlay = Boolean(live2dActive && !document.hidden && desiredSrc);
+    const shouldPlay = Boolean((live2dActive || isTransparentWardrobeActive()) && !document.hidden && desiredSrc);
     if (shouldPlay) {
       if (video.dataset.videoSrc !== desiredSrc) {
         if (backdrop) backdrop.classList.remove('has-video');
@@ -659,10 +659,23 @@
     return 'night';
   }
 
-  // Dressing Room (3x3 Wardrobe Modal) state
+  // Dressing Room (Wardrobe Modal) state
   let activeWardrobeId = null;
   let wardrobeModalOpen = false;
   let wardrobeGridRendered = false;
+
+  function isTransparentWardrobeActive() {
+    if (!activeWardrobeId || isShocked || activePanel || live2dActive) return false;
+    const item = window.EchidnaWardrobe ? window.EchidnaWardrobe.getActiveWardrobeItem() : null;
+    return Boolean(item && item.transparentSprite);
+  }
+
+  function updateTransparentWardrobeStageClass() {
+    const stage = document.getElementById('stage');
+    if (stage) {
+      stage.classList.toggle('transparent-wardrobe-active', isTransparentWardrobeActive());
+    }
+  }
 
   function updateWardrobeIndicatorUI() {
     const dot = document.getElementById('wardrobeActiveDot');
@@ -705,13 +718,15 @@
         const selected = Boolean(activeWardrobeId && item.id === activeWardrobeId);
         const topTag = item.live2dSkin
           ? '<span class="wardrobe-item-tag is-live2d">Live2D 動態</span>'
+          : item.transparentSprite
+          ? '<span class="wardrobe-item-tag is-transparent">透明立繪</span>'
           : item.weekendBadge
           ? '<span class="wardrobe-item-tag">週末彩蛋</span>'
           : '';
         return `
           <button
             type="button"
-            class="wardrobe-item ${selected ? 'is-selected' : ''}"
+            class="wardrobe-item ${selected ? 'is-selected' : ''} ${item.transparentSprite ? 'is-transparent-card' : ''}"
             data-wardrobe-id="${escapeHtml(item.id)}"
             role="option"
             aria-selected="${selected ? 'true' : 'false'}"
@@ -781,6 +796,7 @@
     cancelShockRecovery();
 
     const useLive2DSkin = Boolean(live2dSupported && isLive2DSupportedOutfit(item.id));
+    const useTransparentSceneBackdrop = Boolean(!useLive2DSkin && item.transparentSprite);
     let switchedLive2D = false;
 
     if (useLive2DSkin) {
@@ -798,9 +814,21 @@
         window.EchidnaLive2D.triggerExpression('smile', 2600, 0.48);
       }
     } else if (live2dActive) {
-      // Smoothly switch to static exhibition mode for the remaining 7 non-rigged outfits
+      // Smoothly switch to static/transparent exhibition mode for non-rigged outfits
       disableLive2DMode({ silent: true });
     }
+
+    if (useTransparentSceneBackdrop) {
+      // Overlay the transparent RGBA cutout sprite directly on top of the live MP4 time-slot backdrop
+      const sceneTarget = getEffectiveScene();
+      const sceneOutfits = window.EchidnaWardrobe.getOutfits();
+      const sceneOutfit =
+        sceneOutfits.find((o) => !o.isEasterEgg && o.timeSlot === sceneTarget) || sceneOutfits[0];
+      syncLive2DBackdrop(sceneTarget, sceneOutfit);
+    }
+
+    updateTransparentWardrobeStageClass();
+    syncLive2DBackdropVideoState();
 
     const statusTag = document.getElementById('statusTag');
     if (statusTag) {
@@ -808,7 +836,18 @@
       statusTag.className = 'text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-400/25 text-emerald-100 font-semibold';
     }
 
-    if (!switchedLive2D) {
+    if (switchedLive2D || useTransparentSceneBackdrop) {
+      document.querySelectorAll('.scene-pill').forEach((btn) => {
+        const m = btn.getAttribute('data-scene-mode');
+        if (m === sceneMode) {
+          btn.classList.add('bg-white', 'text-slate-900', 'shadow-sm');
+          btn.classList.remove('text-white/85', 'hover:bg-white/15');
+        } else {
+          btn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm');
+          btn.classList.add('text-white/85', 'hover:bg-white/15');
+        }
+      });
+    } else {
       document.querySelectorAll('.scene-pill').forEach((btn) => {
         btn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm');
         btn.classList.add('text-white/85', 'hover:bg-white/15');
@@ -849,6 +888,7 @@
     sceneMode = 'auto';
     isShocked = false;
     cancelShockRecovery();
+    updateTransparentWardrobeStageClass();
     updateSceneVisuals(refreshDialogue);
     updateWardrobeIndicatorUI();
 
@@ -877,13 +917,18 @@
     if (activeWardrobeId && !isShocked && !activePanel && window.EchidnaWardrobe) {
       const currentItem = window.EchidnaWardrobe.getActiveWardrobeItem();
       if (currentItem) {
-        if (live2dActive && isLive2DSupportedOutfit(activeWardrobeId)) {
-          // Live2D dynamic skin is active: allow scene pills to switch the animated MP4 backdrop behind her!
+        if ((live2dActive && isLive2DSupportedOutfit(activeWardrobeId)) || currentItem.transparentSprite) {
+          // Live2D skin or transparent RGBA sprite is active: keep outfit foreground & switch animated MP4 backdrop!
+          if (currentItem.transparentSprite && !live2dActive) {
+            window.EchidnaWardrobe.activateWardrobeItem(activeWardrobeId, { persist: false });
+          }
           const target = getEffectiveScene();
           const sceneOutfits = window.EchidnaWardrobe.getOutfits();
           const sceneOutfit =
             sceneOutfits.find((o) => !o.isEasterEgg && o.timeSlot === target) || sceneOutfits[0];
           syncLive2DBackdrop(target, sceneOutfit);
+          updateTransparentWardrobeStageClass();
+          syncLive2DBackdropVideoState();
           document.querySelectorAll('.scene-pill').forEach((btn) => {
             const m = btn.getAttribute('data-scene-mode');
             if (m === sceneMode) {
@@ -896,6 +941,8 @@
           });
         } else {
           window.EchidnaWardrobe.activateWardrobeItem(activeWardrobeId, { persist: false });
+          updateTransparentWardrobeStageClass();
+          syncLive2DBackdropVideoState();
         }
         const statusTag = document.getElementById('statusTag');
         if (statusTag) {
@@ -910,12 +957,15 @@
       }
     }
 
+    updateTransparentWardrobeStageClass();
+
     const target = getEffectiveScene();
     const activeOutfit = window.EchidnaWardrobe
       ? window.EchidnaWardrobe.activateScene(target)
       : null;
 
     syncLive2DBackdrop(target, activeOutfit);
+    syncLive2DBackdropVideoState();
 
     const statusTag = document.getElementById('statusTag');
     if (statusTag) {
@@ -3496,8 +3546,14 @@ ${calendarSummary}
       btn.addEventListener('click', () => {
         hasUserSwitchedDialogue = true;
         isShowingWeatherGreeting = false;
+        const activeItem = activeWardrobeId && window.EchidnaWardrobe
+          ? window.EchidnaWardrobe.getActiveWardrobeItem()
+          : null;
+        const keepLayeredOutfit = Boolean(
+          activeItem && ((live2dActive && isLive2DSupportedOutfit(activeWardrobeId)) || activeItem.transparentSprite)
+        );
         const hadWardrobe = Boolean(activeWardrobeId);
-        if (hadWardrobe) {
+        if (hadWardrobe && !keepLayeredOutfit) {
           activeWardrobeId = null;
           window.EchidnaWardrobe?.clearWardrobeSelection({ persist: true });
           updateWardrobeIndicatorUI();
@@ -3510,8 +3566,8 @@ ${calendarSummary}
           window.EchidnaLive2D.clearTemporaryExpression();
         }
         if (activePanel && sceneMode !== 'study') closeDrawer();
-        updateSceneVisuals(true);
-        if (hadWardrobe && live2dPreferred && window.EchidnaLive2D && window.EchidnaLive2D.isSupported()) {
+        updateSceneVisuals(!keepLayeredOutfit);
+        if (hadWardrobe && !keepLayeredOutfit && live2dPreferred && window.EchidnaLive2D && window.EchidnaLive2D.isSupported()) {
           enableLive2DMode({ silent: true });
         }
       });

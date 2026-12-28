@@ -1,6 +1,6 @@
 # 2D / Live2D Echidna Standing Outfit Reference Pack
 
-This folder preserves the 15 front-facing standing WebP illustrations of Echidna (for future 2D / Live2D rigging, part splitting, and outfit swapping):
+This folder preserves the 20 front-facing standing WebP illustrations of Echidna (for future 2D / Live2D rigging, part splitting, and outfit swapping):
 
 - `vampire_gothic.webp` — 暗夜吸血鬼・短版哥德馬甲
 - `gothic_maid.webp` — 經典哥德女僕・週末限定彩蛋
@@ -17,5 +17,10 @@ This folder preserves the 15 front-facing standing WebP illustrations of Echidna
 - `champagne_lace_monokini.webp` — 香檳金蕾絲鏤空連身裝＋黑透膚蕾絲披肩・玫瑰腿環（透明去背 RGBA）
 - `white_lace_back.webp` — 純白交叉綁帶蕾絲連身裝＋白透膚薄紗晨袍・回眸背影版（透明去背 RGBA）
 - `white_lace_sidetie_back.webp` — 純白蕾絲側綁帶高衩泳裝＋白透膚薄紗晨袍・回眸背影版
+- `burgundy_lace_set.webp` — 酒紅蕾絲兩截式＋暗紅玫瑰腿環・雙手舉高活力版
+- `halloween_mummy_playful.webp` — 萬聖節哥德木乃伊・南瓜張牙舞爪俏皮版（透明去背 RGBA）
+- `white_lace_popsicle.webp` — 純白蕾絲鏤空連身裝＋薄紗晨袍・冰棒吐舌俏皮版（透明去背 RGBA）
+- `christmas_starry_bunny.webp` — 星夜巡禮聖誕兔耳裝・紅白蕾絲過膝襪（透明去背 RGBA）
+- `white_lace_front.webp` — 純白蕾絲鏤空連身裝＋白透膚薄紗晨袍・正面微笑版（透明去背 RGBA）
 
 *(Dynamic posed Dressing Room showcase illustrations live separately in `public/images/wardrobe/`, and default home time-slot scenes live in `public/images/backgrounds/`.)*

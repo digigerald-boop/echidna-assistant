@@ -1,6 +1,6 @@
 # 2D / Live2D Echidna Standing Outfit Reference Pack
 
-This folder preserves the 20 front-facing standing WebP illustrations of Echidna (for future 2D / Live2D rigging, part splitting, and outfit swapping):
+This folder preserves the 22 front-facing standing WebP illustrations of Echidna (for future 2D / Live2D rigging, part splitting, and outfit swapping):
 
 - `vampire_gothic.webp` — 暗夜吸血鬼・短版哥德馬甲
 - `gothic_maid.webp` — 經典哥德女僕・週末限定彩蛋
@@ -22,5 +22,7 @@ This folder preserves the 20 front-facing standing WebP illustrations of Echidna
 - `white_lace_popsicle.webp` — 純白蕾絲鏤空連身裝＋薄紗晨袍・冰棒吐舌俏皮版（透明去背 RGBA）
 - `christmas_starry_bunny.webp` — 星夜巡禮聖誕兔耳裝・紅白蕾絲過膝襪（透明去背 RGBA）
 - `white_lace_front.webp` — 純白蕾絲鏤空連身裝＋白透膚薄紗晨袍・正面微笑版（透明去背 RGBA）
+- `gym_mesh_selfie.webp` — 健身房對鏡自拍・黑透膚網紗運動連身衣
+- `night_lace_lounge.webp` — 侘寂夜色沙發・黑透膚蕾絲晨袍與雕花絲襪
 
 *(Dynamic posed Dressing Room showcase illustrations live separately in `public/images/wardrobe/`, and default home time-slot scenes live in `public/images/backgrounds/`.)*

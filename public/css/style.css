@@ -120,6 +120,25 @@ html, body {
   mask-image: linear-gradient(to bottom, transparent 0%, #000 3.5%, #000 96.5%, transparent 100%);
 }
 
+.sprite-layer.is-transparent-sprite {
+  object-fit: contain;
+  object-position: center 62%;
+  padding: 58px 8px 92px;
+  -webkit-mask-image: none;
+  mask-image: none;
+  filter: drop-shadow(0 14px 26px rgba(10, 18, 34, 0.45));
+  animation: transparentSpriteBreath 4.4s ease-in-out infinite;
+}
+
+@keyframes transparentSpriteBreath {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-4px) scale(1.007);
+  }
+}
+
 .sprite-layer.active {
   opacity: 1;
 }
@@ -136,8 +155,18 @@ html, body {
   transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.stage.live2d-active .live2d-backdrop {
+.stage.live2d-active .live2d-backdrop,
+.stage.transparent-wardrobe-active .live2d-backdrop {
   opacity: 1;
+}
+
+.stage.transparent-wardrobe-active .sprite-stage {
+  z-index: 4;
+  opacity: 1;
+}
+
+.stage.transparent-wardrobe-active .sprite-backdrop-blur {
+  opacity: 0;
 }
 
 .live2d-backdrop-art {
@@ -799,6 +828,20 @@ html, body {
 
 .wardrobe-item-tag.is-live2d {
   background: rgba(16, 185, 129, 0.92);
+}
+
+.wardrobe-item-tag.is-transparent {
+  background: rgba(99, 102, 241, 0.90);
+}
+
+.wardrobe-item.is-transparent-card {
+  background: radial-gradient(circle at 50% 24%, rgba(65, 92, 145, 0.88) 0%, rgba(20, 31, 56, 0.96) 72%, rgba(12, 18, 34, 0.98) 100%);
+}
+
+.wardrobe-item.is-transparent-card .wardrobe-item-img {
+  object-fit: contain;
+  object-position: center bottom;
+  padding: 6px 2px 16px;
 }
 
 .wardrobe-modal-footer {

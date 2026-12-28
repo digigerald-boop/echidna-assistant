@@ -169,6 +169,126 @@
         "jp": "静かな夜だね……温かい灯りの下で、今夜は二人きりでゆっくりおしゃべりしようか。",
         "zh": "真是安靜的夜晚呢……在溫暖的微光下，今晚就我們兩個人慢慢聊聊天吧。"
       }
+    },
+    {
+      "id": "christmas_starry_bunny",
+      "name": "星夜聖誕兔耳",
+      "subtitle": "雪花兔耳・紅白蕾絲",
+      "image": "/images/wardrobe/christmas_starry_bunny.webp?v=20261228b",
+      "filter": "",
+      "themeColor": "#7f1d2e",
+      "statusLabel": "星夜巡禮",
+      "live2dSkin": false,
+      "transparentSprite": true,
+      "quote": {
+        "jp": "メリークリスマス！星夜の特別衣装だよ。鈴の音が鳴るたびに、君への贈り物を届けに来たって思い出してね。",
+        "zh": "聖誕快樂！這是星夜巡禮的限定造型喔。每次鈴鐺響起，都要記得我是專程來送你禮物的。"
+      }
+    },
+    {
+      "id": "champagne_lace_monokini",
+      "name": "香檳金蕾絲裝",
+      "subtitle": "黑蕾絲披肩・玫瑰腿環",
+      "image": "/images/wardrobe/champagne_lace_monokini.webp?v=20261228b",
+      "filter": "",
+      "themeColor": "#3b2c26",
+      "statusLabel": "華麗微醺",
+      "live2dSkin": false,
+      "transparentSprite": true,
+      "quote": {
+        "jp": "シャンパンゴールドに黒いレース……どうだい？今夜の私は少し大人びて見えるだろう。",
+        "zh": "香檳金配上黑色薄紗蕾絲……怎麼樣？今晚的我看起來是不是多了一點成熟韻味呢？"
+      }
+    },
+    {
+      "id": "halloween_mummy_purple",
+      "name": "紫布木乃伊",
+      "subtitle": "萬聖節崩壞繃帶版",
+      "image": "/images/wardrobe/halloween_mummy_purple.webp?v=20261228b",
+      "filter": "",
+      "themeColor": "#3c2a54",
+      "statusLabel": "萬聖派對",
+      "live2dSkin": false,
+      "transparentSprite": true,
+      "quote": {
+        "jp": "トリック・オア・トリート！この包帯がほどける前に、私を満足させるお菓子を出してみなよ。",
+        "zh": "不給糖就搗蛋！在這些繃帶鬆開之前，快交出能讓我滿意的點心來吧。"
+      }
+    },
+    {
+      "id": "halloween_mummy_bandage",
+      "name": "純白繃帶木乃伊",
+      "subtitle": "萬聖節裹胸繃帶版",
+      "image": "/images/wardrobe/halloween_mummy_bandage.webp?v=20261228b",
+      "filter": "",
+      "themeColor": "#433457",
+      "statusLabel": "繃帶魔女",
+      "live2dSkin": false,
+      "transparentSprite": true,
+      "quote": {
+        "jp": "ふふ、包帯を巻くのも意外と手間がかかるんだね。そんなにじっと見つめられると、少し照れるじゃないか。",
+        "zh": "呵呵，纏繃帶比想像中還費工夫呢。被你這樣一直盯著看，我也是會有點害羞的喔。"
+      }
+    },
+    {
+      "id": "halloween_mummy_playful",
+      "name": "俏皮南瓜木乃伊",
+      "subtitle": "萬聖節張牙舞爪版",
+      "image": "/images/wardrobe/halloween_mummy_playful.webp?v=20261228b",
+      "filter": "",
+      "themeColor": "#513050",
+      "statusLabel": "萬聖驚喜",
+      "live2dSkin": false,
+      "transparentSprite": true,
+      "quote": {
+        "jp": "がおーっ！……どう、驚いたかい？たまにはこんなおちゃめな魔女も悪くないだろう。",
+        "zh": "嗷嗚——！……怎麼樣，有被嚇到嗎？偶爾這樣調皮一下的魔女也不錯吧。"
+      }
+    },
+    {
+      "id": "white_lace_front",
+      "name": "純白蕾絲薄紗",
+      "subtitle": "正面微笑・白透膚晨袍",
+      "image": "/images/wardrobe/white_lace_front.webp?v=20261228b",
+      "filter": "",
+      "themeColor": "#2c3d59",
+      "statusLabel": "純白晨光",
+      "live2dSkin": false,
+      "transparentSprite": true,
+      "quote": {
+        "jp": "真っ白なレースは私の銀髪に溶け込むみたいだね。ほら、もっと近くで見てくれてもいいよ。",
+        "zh": "純白的蕾絲感覺都快和我的銀髮融為一體了呢。來吧，再靠近一點看也沒關係喔。"
+      }
+    },
+    {
+      "id": "white_lace_back",
+      "name": "純白蕾絲回眸",
+      "subtitle": "交叉綁帶・薄紗背影",
+      "image": "/images/wardrobe/white_lace_back.webp?v=20261228b",
+      "filter": "",
+      "themeColor": "#273752",
+      "statusLabel": "回眸一笑",
+      "live2dSkin": false,
+      "transparentSprite": true,
+      "quote": {
+        "jp": "後ろ姿まで気になるとは、君もなかなか観察眼があるね。ふふ、見とれていていいよ。",
+        "zh": "連背影都這麼在意，你的觀察力還真不錯呢。呵呵，就讓你好好看個夠吧。"
+      }
+    },
+    {
+      "id": "white_lace_popsicle",
+      "name": "冰棒純白蕾絲",
+      "subtitle": "夏日冰棒・俏皮吐舌",
+      "image": "/images/wardrobe/white_lace_popsicle.webp?v=20261228b",
+      "filter": "",
+      "themeColor": "#25577a",
+      "statusLabel": "清涼一下",
+      "live2dSkin": false,
+      "transparentSprite": true,
+      "quote": {
+        "jp": "ひゃっ、冷たくて気持ちいい！ほら、君も熱中症になる前に一口食べていくかい？",
+        "zh": "呀，冰冰涼涼的好舒服！來，你也趁中暑前吃一口降降溫吧？"
+      }
     }
   ]
 }

@@ -15,7 +15,24 @@
   const WEATHER_GREETING_SEEN_KEY = 'echidna_weather_greeting_seen_date_v1';
   const LIVE2D_PREF_KEY = 'echidna_live2d_enabled_v1';
   const VOICE_MUTED_KEY = 'echidna_voice_muted_v1';
+  const SCENE_MODE_KEY = 'echidna_scene_mode_v1';
+  const VALID_SCENE_MODES = new Set(['day', 'sunset', 'night', 'study']);
   const GREETINGS_URL = '/data/greetings.json';
+
+  function loadSceneModePreference() {
+    try {
+      const raw = localStorage.getItem(SCENE_MODE_KEY);
+      if (raw && VALID_SCENE_MODES.has(raw)) return raw;
+    } catch (_e) {}
+    return 'day';
+  }
+
+  function saveSceneModePreference(mode) {
+    if (!VALID_SCENE_MODES.has(mode)) return;
+    try {
+      localStorage.setItem(SCENE_MODE_KEY, mode);
+    } catch (_e) {}
+  }
 
   function loadVoiceMutedPreference() {
     try {
@@ -227,7 +244,7 @@
   let chatHistory = loadChatHistory();
   let dialogues = FALLBACK_DIALOGUES;
   let deferredInstallPrompt = null;
-  let sceneMode = 'auto'; // 'auto' | 'day' | 'sunset' | 'night' | 'study'
+  let sceneMode = loadSceneModePreference(); // 'day' | 'sunset' | 'night' | 'study'
   let activePanel = null;
   let isShocked = false;
   let shockTimer = null;
@@ -700,11 +717,11 @@
 
     const restoreBtn = document.getElementById('wardrobeRestoreAutoBtn');
     if (restoreBtn) {
-      const isAuto = !activeWardrobeId;
-      restoreBtn.classList.toggle('is-auto-active', isAuto);
+      const isDefault = !activeWardrobeId;
+      restoreBtn.classList.toggle('is-auto-active', isDefault);
       const span = restoreBtn.querySelector('span');
       if (span) {
-        span.textContent = isAuto ? '目前為預設造型（首頁自動時段）' : '恢復預設造型（首頁自動模式）';
+        span.textContent = isDefault ? '目前為預設造型' : '恢復預設造型';
       }
     }
   }
@@ -885,7 +902,9 @@
     if (window.EchidnaWardrobe) {
       window.EchidnaWardrobe.clearWardrobeSelection({ persist });
     }
-    sceneMode = 'auto';
+    if (!VALID_SCENE_MODES.has(sceneMode)) {
+      sceneMode = 'day';
+    }
     isShocked = false;
     cancelShockRecovery();
     updateTransparentWardrobeStageClass();
@@ -901,15 +920,14 @@
       syncStateToCloud(true);
     }
     if (!silent) {
-      showToast('已恢復預設造型（Live2D 自動時段）');
+      showToast('已恢復預設造型');
     }
   }
 
   function getEffectiveScene() {
     if (isShocked) return 'shock';
     if (activePanel) return 'study';
-    if (sceneMode === 'auto') return getAutoTimeScene();
-    return sceneMode;
+    return VALID_SCENE_MODES.has(sceneMode) ? sceneMode : 'day';
   }
 
   function updateSceneVisuals(forceDialogueRefresh = false) {
@@ -1167,7 +1185,6 @@
   // 4. Live Clock, Taipei Weather & Daily Weather Outfit Greeting
   // =========================================================
   const WEEKDAYS = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
-  let lastAutoScene = getAutoTimeScene();
 
   function tickClock() {
     const now = new Date();
@@ -1181,14 +1198,6 @@
     document.getElementById('dateLabel').textContent = `${m}月${d}日・${w}`;
     document.getElementById('clockHM').textContent = `${hh}:${mm}`;
     document.getElementById('clockSec').textContent = ss;
-
-    if (sceneMode === 'auto' && !isShocked && !activePanel) {
-      const currentAuto = getAutoTimeScene();
-      if (currentAuto !== lastAutoScene) {
-        lastAutoScene = currentAuto;
-        updateSceneVisuals(!isShowingWeatherGreeting);
-      }
-    }
   }
 
   function decodeWeatherCode(code) {
@@ -3376,11 +3385,6 @@ ${calendarSummary}
           refreshDialogueAfter: false,
           waitForVoice: Boolean(aiConfig.autoSpeak)
         });
-      } else if (mood === 'study' && !activePanel) {
-        sceneMode = 'study';
-        isShocked = false;
-        cancelShockRecovery();
-        updateSceneVisuals(false);
       } else {
         isShocked = false;
         cancelShockRecovery();
@@ -3781,7 +3785,9 @@ ${calendarSummary}
           updateWardrobeIndicatorUI();
           syncStateToCloud(true);
         }
-        sceneMode = btn.getAttribute('data-scene-mode');
+        const nextMode = btn.getAttribute('data-scene-mode');
+        sceneMode = VALID_SCENE_MODES.has(nextMode) ? nextMode : 'day';
+        saveSceneModePreference(sceneMode);
         isShocked = false;
         cancelShockRecovery();
         if (window.EchidnaLive2D) {

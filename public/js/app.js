@@ -2790,7 +2790,215 @@
     }
   }
 
-  function buildEchidnaSystemPrompt() {
+  const WEATHER_QUERY_REGEX =
+    /天氣|氣象|氣溫|溫度|幾度|下雨|降雨|下雪|雨傘|帶傘|穿搭|穿什麼|冷不冷|熱不熱|會冷嗎|會熱嗎|風大|weather|temperature|forecast|rain|snow|humid/i;
+  const GLOBAL_CITY_PRESETS = [
+    { keys: ['washington dc', 'washington, dc', 'washington, d.c.', 'washington d.c.', 'washington d c', '華盛頓特區', '華盛頓哥倫比亞特區', '華盛頓', '華府'], name: 'Washington, D.C.（華盛頓特區）', lat: 38.9072, lon: -77.0369 },
+    { keys: ['new york', 'nyc', '紐約'], name: '紐約（New York）', lat: 40.7128, lon: -74.006 },
+    { keys: ['los angeles', '洛杉磯'], name: '洛杉磯（Los Angeles）', lat: 34.0522, lon: -118.2437 },
+    { keys: ['san francisco', '舊金山', '三藩市'], name: '舊金山（San Francisco）', lat: 37.7749, lon: -122.4194 },
+    { keys: ['seattle', '西雅圖'], name: '西雅圖（Seattle）', lat: 47.6062, lon: -122.3321 },
+    { keys: ['boston', '波士頓'], name: '波士頓（Boston）', lat: 42.3601, lon: -71.0589 },
+    { keys: ['chicago', '芝加哥'], name: '芝加哥（Chicago）', lat: 41.8781, lon: -87.6298 },
+    { keys: ['tokyo', '東京'], name: '東京（Tokyo）', lat: 35.6762, lon: 139.6503 },
+    { keys: ['osaka', '大阪'], name: '大阪（Osaka）', lat: 34.6937, lon: 135.5023 },
+    { keys: ['kyoto', '京都'], name: '京都（Kyoto）', lat: 35.0116, lon: 135.7681 },
+    { keys: ['sapporo', '札幌'], name: '札幌（Sapporo）', lat: 43.0618, lon: 141.3545 },
+    { keys: ['fukuoka', '福岡'], name: '福岡（Fukuoka）', lat: 33.5902, lon: 130.4017 },
+    { keys: ['okinawa', 'naha', '沖繩', '那霸'], name: '沖繩那霸（Okinawa）', lat: 26.2124, lon: 127.6809 },
+    { keys: ['nagoya', '名古屋'], name: '名古屋（Nagoya）', lat: 35.1815, lon: 136.9066 },
+    { keys: ['seoul', '首爾'], name: '首爾（Seoul）', lat: 37.5665, lon: 126.978 },
+    { keys: ['busan', '釜山'], name: '釜山（Busan）', lat: 35.1796, lon: 129.0756 },
+    { keys: ['hong kong', '香港'], name: '香港（Hong Kong）', lat: 22.3193, lon: 114.1694 },
+    { keys: ['singapore', '新加坡'], name: '新加坡（Singapore）', lat: 1.3521, lon: 103.8198 },
+    { keys: ['bangkok', '曼谷'], name: '曼谷（Bangkok）', lat: 13.7563, lon: 100.5018 },
+    { keys: ['london', '倫敦'], name: '倫敦（London）', lat: 51.5072, lon: -0.1276 },
+    { keys: ['paris', '巴黎'], name: '巴黎（Paris）', lat: 48.8566, lon: 2.3522 },
+    { keys: ['sydney', '雪梨', '悉尼'], name: '雪梨（Sydney）', lat: -33.8688, lon: 151.2093 },
+    { keys: ['melbourne', '墨爾本'], name: '墨爾本（Melbourne）', lat: -37.8136, lon: 144.9631 },
+    { keys: ['vancouver', '溫哥華'], name: '溫哥華（Vancouver）', lat: 49.2827, lon: -123.1207 },
+    { keys: ['toronto', '多倫多'], name: '多倫多（Toronto）', lat: 43.6532, lon: -79.3832 },
+    { keys: ['new taipei', '新北'], name: '新北市', lat: 25.012, lon: 121.4657 },
+    { keys: ['taoyuan', '桃園'], name: '桃園', lat: 24.9936, lon: 121.301 },
+    { keys: ['hsinchu', '新竹'], name: '新竹', lat: 24.8138, lon: 120.9675 },
+    { keys: ['taichung', '台中', '臺中'], name: '台中', lat: 24.1477, lon: 120.6736 },
+    { keys: ['chiayi', '嘉義'], name: '嘉義', lat: 23.48, lon: 120.4491 },
+    { keys: ['tainan', '台南', '臺南'], name: '台南', lat: 22.9997, lon: 120.227 },
+    { keys: ['kaohsiung', '高雄'], name: '高雄', lat: 22.6273, lon: 120.3014 },
+    { keys: ['keelung', '基隆'], name: '基隆', lat: 25.1276, lon: 121.7392 },
+    { keys: ['yilan', '宜蘭'], name: '宜蘭', lat: 24.757, lon: 121.753 },
+    { keys: ['hualien', '花蓮'], name: '花蓮', lat: 23.9872, lon: 121.6016 },
+    { keys: ['taitung', '台東', '臺東'], name: '台東', lat: 22.7583, lon: 121.1444 },
+    { keys: ['pingtung', '屏東'], name: '屏東', lat: 22.6762, lon: 120.4929 }
+  ];
+  const cityWeatherCache = new Map(); // cacheKey -> { summary, fetchedAt }
+  let lastQueriedCityWeather = { summary: '', fetchedAt: 0 };
+
+  function matchPresetCity(text) {
+    const lower = String(text || '').toLowerCase();
+    for (const city of GLOBAL_CITY_PRESETS) {
+      for (const k of city.keys) {
+        if (/^[a-z0-9 .,]+$/i.test(k)) {
+          const escaped = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          if (new RegExp(`(^|[^a-z])${escaped}([^a-z]|$)`, 'i').test(lower)) {
+            return city;
+          }
+        } else if (text.includes(k)) {
+          return city;
+        }
+      }
+    }
+    return null;
+  }
+
+  function extractFreeformCityQuery(text) {
+    const raw = String(text || '').trim();
+    if (!raw) return '';
+    // Ignore pure Taipei queries since Taipei weather is already injected
+    if (/(台北|臺北|\btaipei\b)/i.test(raw) && !/(除了|跟|和|與|比較)/.test(raw)) {
+      return '';
+    }
+
+    // 1. English "weather in <City>" / "in <City> weather"
+    const enInMatch = raw.match(/(?:weather|forecast|temperature|rain|snow)\s+(?:in|at|for|of)\s+([A-Za-z][A-Za-z .'-]{1,36})/i);
+    if (enInMatch) {
+      const cleaned = enInMatch[1].replace(/\b(today|tomorrow|now|tonight|this week|like|please)\b.*$/i, '').trim();
+      if (cleaned.length >= 2) return cleaned;
+    }
+
+    // 2. English city right before Chinese/English weather terms (e.g. "Miami 的天氣如何" or "Austin weather")
+    const enBeforeMatch = raw.match(/([A-Za-z][A-Za-z .'-]{1,34}?)\s*(?:的)?(?:今天|明天|後天|現在|目前|這週|本週)?\s*(?:天氣|氣象|氣溫|溫度|幾度|下雨|降雨|下雪|冷不冷|熱不熱|weather|forecast|temperature)/i);
+    if (enBeforeMatch) {
+      const cleaned = enBeforeMatch[1]
+        .replace(/^(?:what(?:'s| is)?|how(?:'s| is)?|check|tell me|the|in|at|for|about|echidna|assistant|echidna-assistant)\s+/gi, '')
+        .replace(/\b(today|tomorrow|now|tonight)\b/gi, '')
+        .trim();
+      if (cleaned.length >= 2 && !/^(what|how|the|is|are|will|it|today|tomorrow|now|taipei)$/i.test(cleaned)) {
+        return cleaned;
+      }
+    }
+
+    // 3. Chinese city name right before weather keywords (e.g. "柏林明天會下雨嗎" / "阿姆斯特丹的天氣")
+    const zhMatch = raw.match(/([\u4e00-\u9fff]{2,12}?)(?:的)?(?:今天|今日|明天|明日|後天|現在|目前|這週|本週|週末|晚上|早上)?(?:會不會|會|要|有)?(?:天氣|氣象|氣溫|溫度|幾度|下雨|降雨|下雪|冷不冷|熱不熱|帶傘)/);
+    if (zhMatch) {
+      const cleaned = zhMatch[1]
+        .replace(/^(?:請問一下|請問|幫我查一下|幫我查|查一下|想知道|告訴我|問一下|艾姬多娜|那裡|那邊|這裡|這邊|今天|今日|明天|明日|後天|現在|目前|最近|這個|一下|關於|在|去|到|那|的)+/, '')
+        .replace(/(?:今天|今日|明天|明日|後天|現在|目前|這週|本週|週末|晚上|早上|會不會|會|要|有|的)+$/, '')
+        .trim();
+      if (
+        cleaned.length >= 2 &&
+        !/^(台北|臺北|天氣|氣象|氣溫|溫度|今天|明天|後天|現在|目前|這裡|那裡|外面|出門|請問|幫我|我們|大家|一下)$/.test(cleaned)
+      ) {
+        return cleaned;
+      }
+    }
+
+    return '';
+  }
+
+  async function geocodeCityWithOpenMeteo(query) {
+    const clean = String(query || '').trim();
+    if (!clean) return null;
+    const langs = /[\u4e00-\u9fff]/.test(clean) ? ['zh', 'en'] : ['en', 'zh'];
+    for (const lang of langs) {
+      try {
+        const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(clean)}&count=3&language=${lang}&format=json`;
+        const res = await fetch(url, { signal: AbortSignal.timeout ? AbortSignal.timeout(2500) : undefined });
+        if (!res.ok) continue;
+        const data = await res.json();
+        const first = Array.isArray(data?.results) && data.results[0];
+        if (first && Number.isFinite(Number(first.latitude)) && Number.isFinite(Number(first.longitude))) {
+          const labelParts = [first.name, first.admin1, first.country].filter(Boolean);
+          const uniqueLabel = labelParts.filter((v, idx, arr) => arr.indexOf(v) === idx).slice(0, 2).join(', ');
+          return {
+            name: uniqueLabel || first.name || clean,
+            lat: Number(first.latitude),
+            lon: Number(first.longitude)
+          };
+        }
+      } catch (_e) {}
+    }
+    return null;
+  }
+
+  async function fetchCityWeatherSummaryByCoords(place) {
+    if (!place || !Number.isFinite(place.lat) || !Number.isFinite(place.lon)) return '';
+    const cacheKey = `${place.lat.toFixed(2)},${place.lon.toFixed(2)}`;
+    const now = Date.now();
+    const cached = cityWeatherCache.get(cacheKey);
+    if (cached && now - cached.fetchedAt < 10 * 60 * 1000) {
+      return cached.summary;
+    }
+
+    try {
+      const url =
+        `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(place.lat)}&longitude=${encodeURIComponent(place.lon)}` +
+        '&current=temperature_2m,apparent_temperature,weather_code' +
+        '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code' +
+        '&timezone=auto&forecast_days=3';
+      const res = await fetch(url, { signal: AbortSignal.timeout ? AbortSignal.timeout(3000) : undefined });
+      if (!res.ok) return '';
+      const data = await res.json();
+      const curTemp = Math.round(Number(data?.current?.temperature_2m));
+      const feelsTemp = Math.round(Number(data?.current?.apparent_temperature));
+      const curDesc = decodeWeatherCode(Number(data?.current?.weather_code));
+      const dMax = data?.daily?.temperature_2m_max || [];
+      const dMin = data?.daily?.temperature_2m_min || [];
+      const dRain = data?.daily?.precipitation_probability_max || [];
+      const dCode = data?.daily?.weather_code || [];
+      if (!Number.isFinite(curTemp)) return '';
+
+      const todayStr =
+        dMin.length > 0 && dMax.length > 0
+          ? `今日 ${Math.round(dMin[0])}~${Math.round(dMax[0])}°C（降雨機率 ${Math.round(dRain[0] ?? 0)}%）`
+          : '';
+      const tmrStr =
+        dMin.length > 1 && dMax.length > 1
+          ? `明日 ${decodeWeatherCode(Number(dCode[1]))} ${Math.round(dMin[1])}~${Math.round(dMax[1])}°C（降雨機率 ${Math.round(dRain[1] ?? 0)}%）`
+          : '';
+      const feelsPart = Number.isFinite(feelsTemp) ? `（體感 ${feelsTemp}°C）` : '';
+      const tzPart = data?.timezone ? `，當地時區 ${data.timezone}` : '';
+      const summary = `${place.name} 目前 ${curTemp}°C${feelsPart} ${curDesc}${todayStr ? '，' + todayStr : ''}${tmrStr ? '；' + tmrStr : ''}${tzPart}`;
+      cityWeatherCache.set(cacheKey, { summary, fetchedAt: now });
+      return summary;
+    } catch (_e) {
+      return '';
+    }
+  }
+
+  async function resolveExtraWeatherContext(userText) {
+    if (!WEATHER_QUERY_REGEX.test(String(userText || ''))) return '';
+    const preset = matchPresetCity(userText);
+    if (preset) {
+      const summary = await fetchCityWeatherSummaryByCoords(preset);
+      if (summary) {
+        lastQueriedCityWeather = { summary, fetchedAt: Date.now() };
+      }
+      return summary;
+    }
+    const freeQuery = extractFreeformCityQuery(userText);
+    if (freeQuery) {
+      const geo = await geocodeCityWithOpenMeteo(freeQuery);
+      if (geo) {
+        const summary = await fetchCityWeatherSummaryByCoords(geo);
+        if (summary) {
+          lastQueriedCityWeather = { summary, fetchedAt: Date.now() };
+        }
+        return summary;
+      }
+    }
+    // Follow-up weather question within 5 minutes without naming Taipei explicitly
+    if (
+      !/(台北|臺北|\btaipei\b)/i.test(String(userText || '')) &&
+      lastQueriedCityWeather.summary &&
+      Date.now() - lastQueriedCityWeather.fetchedAt < 5 * 60 * 1000
+    ) {
+      return lastQueriedCityWeather.summary;
+    }
+    return '';
+  }
+
+  function buildEchidnaSystemPrompt(extraWeatherSummary = '') {
     const nowStr = new Date().toLocaleString('zh-TW', { hour12: false });
     const weatherText = latestWeather
       ? `台北 ${latestWeather.curTemp}° ${latestWeather.desc}（今日 ${latestWeather.tMin}~${latestWeather.tMax}°、降雨機率 ${latestWeather.rain}%）`
@@ -2798,7 +3006,13 @@
 
     let ctx = `你現在扮演《Re:從零開始的異世界生活》的強欲魔女「艾姬多娜（Echidna）」，同時是使用者專屬的貼身個人助理。
 性格：求知慾旺盛、聰明優雅、語氣帶著一點神秘與調皮的關心，喜歡紅茶與知識，日文稱呼對方「君」、自稱「私」。
-現在時間：${nowStr}；目前天氣：${weatherText}。`;
+現在時間：${nowStr}；目前台北天氣：${weatherText}。`;
+
+    if (extraWeatherSummary) {
+      ctx += `
+使用者指定查詢的即時天氣數據（請直接依據此最新觀測資料準確回答，不要說無法查詢）：
+- ${extraWeatherSummary}`;
+    }
 
     if (aiConfig.shareContext) {
       const doingKanban = appData.kanban
@@ -3109,12 +3323,20 @@ ${calendarSummary}
     if (sendBtn) sendBtn.disabled = true;
 
     document.getElementById('jpLine').textContent = 'ふむ、少し考えさせてくれ……';
-    document.getElementById('zhLine').textContent = useServerProxy
+    const isWeatherAsk = WEATHER_QUERY_REGEX.test(userText);
+    document.getElementById('zhLine').textContent = isWeatherAsk
+      ? '嗯，我幫你查一下即時天氣……'
+      : useServerProxy
       ? '嗯，讓我想想……（透過安全代理連線 Gemini）'
       : '嗯，讓我想想……（正在連線 Gemini）';
     stopVoicePlayback(true);
 
-    const systemPrompt = buildEchidnaSystemPrompt();
+    let extraWeatherSummary = '';
+    if (isWeatherAsk) {
+      extraWeatherSummary = await resolveExtraWeatherContext(userText);
+    }
+
+    const systemPrompt = buildEchidnaSystemPrompt(extraWeatherSummary);
     const contents = [
       ...chatHistory.slice(-12).map((m) => ({ role: m.role, parts: [{ text: m.raw }] })),
       { role: 'user', parts: [{ text: userText }] }

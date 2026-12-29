@@ -738,9 +738,29 @@ async function handleApiTts(req, res) {
   );
 }
 
-const WATCH_WEATHER_KEYWORDS = /天氣|下雨|降雨|雨傘|帶傘|穿搭|穿什麼|氣溫|幾度|冷不冷|熱不熱|風大|氣候/;
+const WATCH_WEATHER_KEYWORDS =
+  /天氣|氣象|下雨|降雨|下雪|雨傘|帶傘|穿搭|穿什麼|氣溫|溫度|幾度|冷不冷|熱不熱|風大|氣候|weather|temperature|forecast|rain|snow/i;
 const WATCH_WEATHER_CACHE_MS = 10 * 60 * 1000;
-let cachedTaipeiWeather = { summary: '', fetchedAt: 0 };
+const watchCityWeatherCache = new Map();
+const SERVER_CITY_PRESETS = [
+  { keys: ['washington dc', 'washington, dc', 'washington, d.c.', 'washington d.c.', '華盛頓特區', '華盛頓', '華府'], name: 'Washington, D.C.（華盛頓特區）', lat: 38.9072, lon: -77.0369 },
+  { keys: ['new york', 'nyc', '紐約'], name: '紐約', lat: 40.7128, lon: -74.006 },
+  { keys: ['los angeles', '洛杉磯'], name: '洛杉磯', lat: 34.0522, lon: -118.2437 },
+  { keys: ['san francisco', '舊金山'], name: '舊金山', lat: 37.7749, lon: -122.4194 },
+  { keys: ['seattle', '西雅圖'], name: '西雅圖', lat: 47.6062, lon: -122.3321 },
+  { keys: ['tokyo', '東京'], name: '東京', lat: 35.6762, lon: 139.6503 },
+  { keys: ['osaka', '大阪'], name: '大阪', lat: 34.6937, lon: 135.5023 },
+  { keys: ['kyoto', '京都'], name: '京都', lat: 35.0116, lon: 135.7681 },
+  { keys: ['seoul', '首爾'], name: '首爾', lat: 37.5665, lon: 126.978 },
+  { keys: ['london', '倫敦'], name: '倫敦', lat: 51.5072, lon: -0.1276 },
+  { keys: ['paris', '巴黎'], name: '巴黎', lat: 48.8566, lon: 2.3522 },
+  { keys: ['hong kong', '香港'], name: '香港', lat: 22.3193, lon: 114.1694 },
+  { keys: ['singapore', '新加坡'], name: '新加坡', lat: 1.3521, lon: 103.8198 },
+  { keys: ['bangkok', '曼谷'], name: '曼谷', lat: 13.7563, lon: 100.5018 },
+  { keys: ['taichung', '台中', '臺中'], name: '台中', lat: 24.1477, lon: 120.6736 },
+  { keys: ['tainan', '台南', '臺南'], name: '台南', lat: 22.9997, lon: 120.227 },
+  { keys: ['kaohsiung', '高雄'], name: '高雄', lat: 22.6273, lon: 120.3014 }
+];
 
 function timingSafeTokenEqual(provided, expected) {
   if (typeof provided !== 'string' || typeof expected !== 'string' || !provided || !expected) {
@@ -798,36 +818,57 @@ function describeWmoCode(code) {
   if ([45, 48].includes(code)) return '有霧';
   if ([51, 53, 55, 56, 57].includes(code)) return '毛毛雨';
   if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return '有雨';
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return '降雪';
   if ([95, 96, 99].includes(code)) return '雷雨';
   return '多雲時陰';
 }
 
-async function fetchTaipeiWeatherSummary() {
+async function fetchWeatherByCoords(place) {
+  const key = `${place.lat.toFixed(2)},${place.lon.toFixed(2)}`;
   const now = Date.now();
-  if (cachedTaipeiWeather.summary && now - cachedTaipeiWeather.fetchedAt < WATCH_WEATHER_CACHE_MS) {
-    return cachedTaipeiWeather.summary;
+  const cached = watchCityWeatherCache.get(key);
+  if (cached && now - cached.fetchedAt < WATCH_WEATHER_CACHE_MS) {
+    return cached.summary;
   }
   try {
     const url =
-      'https://api.open-meteo.com/v1/forecast?latitude=25.033&longitude=121.5654' +
+      `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(place.lat)}&longitude=${encodeURIComponent(place.lon)}` +
       '&current=temperature_2m,weather_code' +
       '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
-      '&timezone=Asia%2FTaipei&forecast_days=1';
-    const upstream = await fetch(url, { signal: AbortSignal.timeout(1500) });
-    if (!upstream.ok) return cachedTaipeiWeather.summary || '';
+      '&timezone=auto&forecast_days=2';
+    const upstream = await fetch(url, { signal: AbortSignal.timeout(2000) });
+    if (!upstream.ok) return cached?.summary || '';
     const data = await upstream.json();
     const curTemp = Math.round(Number(data?.current?.temperature_2m));
     const desc = describeWmoCode(Number(data?.current?.weather_code));
     const tMax = Math.round(Number(data?.daily?.temperature_2m_max?.[0]));
     const tMin = Math.round(Number(data?.daily?.temperature_2m_min?.[0]));
     const rain = Math.round(Number(data?.daily?.precipitation_probability_max?.[0] ?? 0));
-    if (!Number.isFinite(curTemp)) return cachedTaipeiWeather.summary || '';
-    const summary = `台北目前 ${curTemp} 度（${desc}），今日氣溫 ${tMin} 到 ${tMax} 度，最高降雨機率 ${rain}%`;
-    cachedTaipeiWeather = { summary, fetchedAt: now };
+    if (!Number.isFinite(curTemp)) return cached?.summary || '';
+    const summary = `${place.name}目前 ${curTemp} 度（${desc}），今日氣溫 ${tMin} 到 ${tMax} 度，最高降雨機率 ${rain}%`;
+    watchCityWeatherCache.set(key, { summary, fetchedAt: now });
     return summary;
   } catch (_err) {
-    return cachedTaipeiWeather.summary || '';
+    return cached?.summary || '';
   }
+}
+
+async function fetchWeatherForMessage(message) {
+  const text = String(message || '');
+  const lower = text.toLowerCase();
+  for (const city of SERVER_CITY_PRESETS) {
+    for (const k of city.keys) {
+      if (/^[a-z0-9 .,]+$/i.test(k)) {
+        const escaped = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        if (new RegExp(`(^|[^a-z])${escaped}([^a-z]|$)`, 'i').test(lower)) {
+          return fetchWeatherByCoords(city);
+        }
+      } else if (text.includes(k)) {
+        return fetchWeatherByCoords(city);
+      }
+    }
+  }
+  return fetchWeatherByCoords({ name: '台北', lat: 25.033, lon: 121.5654 });
 }
 
 function buildWatchSystemInstruction(taipeiTimeStr, weatherLine) {
@@ -949,7 +990,7 @@ async function handleApiWatchChat(req, res) {
       : FALLBACK_MODELS[0];
 
   const weatherLine = WATCH_WEATHER_KEYWORDS.test(message)
-    ? await fetchTaipeiWeatherSummary()
+    ? await fetchWeatherForMessage(message)
     : '';
   const systemInstruction = buildWatchSystemInstruction(formatTaipeiDateTime(), weatherLine);
 

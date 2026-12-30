@@ -259,6 +259,62 @@
         "jp": "おや、サイドのリボンに気づいたのかい？ふふ、特別に用意したデザインだから、しっかり目に焼き付けてね。",
         "zh": "哎呀，注意到腰側的白色蝴蝶結綁帶了嗎？呵呵，這可是特別準備的款式，要好好記在心裡喔。"
       }
+    },
+    {
+      "id": "school_swimsuit_pool",
+      "name": "校園泳池死庫水",
+      "subtitle": "深藍競泳・清涼水花",
+      "image": "/images/wardrobe/school_swimsuit_pool.webp?v=20261230c",
+      "filter": "brightness(1.02) contrast(1.03) saturate(1.05)",
+      "themeColor": "#2563a8",
+      "statusLabel": "泳池嬉水",
+      "live2dSkin": false,
+      "quote": {
+        "jp": "きゃっ！いきなり水をかけるなんて反則だよ……もう、せっかくの競泳水着がびしょ濡れじゃないか！",
+        "zh": "呀！突然潑水也太犯規了吧……真是的，好不容易穿上的校園泳裝都被你弄得濕答答的了！"
+      }
+    },
+    {
+      "id": "theme_park_date",
+      "name": "遊樂園酒紅洋裝",
+      "subtitle": "摩天輪約會・傲嬌等待",
+      "image": "/images/wardrobe/theme_park_date.webp?v=20261230c",
+      "filter": "brightness(1.01) contrast(1.03) saturate(1.04)",
+      "themeColor": "#7f1d3a",
+      "statusLabel": "遊園約會",
+      "live2dSkin": false,
+      "quote": {
+        "jp": "もう、待ち合わせに遅れるなんて何分待たせるつもりだい？……ふん、観覧車に乗る前に甘いものでも奢ってもらうからね。",
+        "zh": "真是的，約會居然遲到，你打算讓我等多久呀？……哼，搭摩天輪之前得先請我吃點甜食賠罪喔。"
+      }
+    },
+    {
+      "id": "champagne_gala_night",
+      "name": "夜景香檳水鑽裙",
+      "subtitle": "高空夜景・微醺乾杯",
+      "image": "/images/wardrobe/champagne_gala_night.webp?v=20261230c",
+      "filter": "brightness(1.01) contrast(1.04) saturate(1.05)",
+      "themeColor": "#5e462d",
+      "statusLabel": "微醺乾杯",
+      "live2dSkin": false,
+      "quote": {
+        "jp": "ふふっ、今夜の夜景は格別だね。ほら、君の分のシャンパンも用意してあるよ……私と一緒に乾杯しよう？",
+        "zh": "呵呵，今晚的高空夜景真是格外出色呢。來，你的那杯香檳也倒好了……要不要和我一起乾杯呀？"
+      }
+    },
+    {
+      "id": "twilight_glasses_abs",
+      "name": "紅框眼鏡腹肌裝",
+      "subtitle": "暮色海濱・毛領白大衣",
+      "image": "/images/wardrobe/twilight_glasses_abs.webp?v=20261230c",
+      "filter": "brightness(1.01) contrast(1.04) saturate(1.04)",
+      "themeColor": "#2b365e",
+      "statusLabel": "自信炫腹",
+      "live2dSkin": false,
+      "quote": {
+        "jp": "ふふん、見ておくれよこの引き締まったライン！知性だけじゃなく鍛錬も抜かりないのが、私のすごいところさ。",
+        "zh": "哼哼，快看看這漂亮的馬甲線！不只充滿知性，連體態鍛鍊都毫不馬虎，這才是我厲害的地方喔。"
+      }
     }
   ]
 }

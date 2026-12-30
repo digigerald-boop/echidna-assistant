@@ -9,7 +9,7 @@
   'use strict';
 
   const OUTFITS_URL = '/data/outfits.json';
-  const WARDROBE_URL = '/data/wardrobe.json';
+  const WARDROBE_URL = '/data/wardrobe.json?v=20261230c';
   const SELECTED_OUTFIT_STORAGE_KEY = 'echidna_selected_outfits_v1';
   const ACTIVE_WARDROBE_STORAGE_KEY = 'echidna_active_wardrobe_id_v1';
 
@@ -49,7 +49,7 @@
     {
       id: 'sunset_teaparty',
       name: '黃昏品茶・晚霞洋傘',
-      image: '/images/backgrounds/sunset_teaparty.webp',
+      image: '/images/backgrounds/sunset_teaparty.webp?v=20261230b',
       video: '/images/backgrounds/sunset_teaparty.mp4',
       timeSlot: 'sunset',
       weatherTag: ['clear', 'partly-cloudy', 'cloudy'],

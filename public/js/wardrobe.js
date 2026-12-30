@@ -49,7 +49,7 @@
     {
       id: 'sunset_teaparty',
       name: '黃昏品茶・晚霞洋傘',
-      image: '/images/backgrounds/sunset_teaparty.webp?v=20261230a',
+      image: '/images/backgrounds/sunset_teaparty.webp?v=20261230b',
       video: '/images/backgrounds/sunset_teaparty.mp4',
       timeSlot: 'sunset',
       weatherTag: ['clear', 'partly-cloudy', 'cloudy'],

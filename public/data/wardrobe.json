@@ -413,6 +413,132 @@
         "jp": "うぅ……夕方の電車ってこんなに混むんだね。ちょっと、はぐれないようにちゃんと私の手を握っていてよ。",
         "zh": "嗚……傍晚的電車原來這麼擠呀。喂，為了不走散，要好好拉緊我的手喔。"
       }
+    },
+    {
+      "id": "gamer_room_pocky",
+      "name": "電競房白洋裝",
+      "subtitle": "紫光電腦桌・咬餅乾棒",
+      "image": "/images/wardrobe/gamer_room_pocky.webp?v=20261231e",
+      "filter": "brightness(1.01) contrast(1.03) saturate(1.04)",
+      "themeColor": "#4c3478",
+      "statusLabel": "宅家打Game",
+      "live2dSkin": false,
+      "quote": {
+        "jp": "ふふっ、ゲームもいいけれど、たまには私と一緒にポッキーでも食べながら休憩しようか？",
+        "zh": "呵呵，打遊戲雖然很有趣，不過偶爾也和我一起吃根餅乾棒休息一下吧？"
+      }
+    },
+    {
+      "id": "oldtown_bicycle_dash",
+      "name": "古街夕陽單車衝刺",
+      "subtitle": "高馬尾連帽衫・急煞冒汗",
+      "image": "/images/wardrobe/oldtown_bicycle_dash.webp?v=20261231e",
+      "filter": "brightness(1.02) contrast(1.03) saturate(1.05)",
+      "themeColor": "#5c3b36",
+      "statusLabel": "夕陽追風",
+      "live2dSkin": false,
+      "quote": {
+        "jp": "ちょ、ちょっと待ってくれ！坂道でスピードが出過ぎたよ……遅刻しそうで必死なんだから笑わないで！",
+        "zh": "等、等一下啦！下坡速度太快了……人家為了怕遲到拚命騎車，不准笑我喔！"
+      }
+    },
+    {
+      "id": "sunny_cat_ears_deck",
+      "name": "晴空貓耳黑針織",
+      "subtitle": "舉手遮陽・微汗馬尾",
+      "image": "/images/wardrobe/sunny_cat_ears_deck.webp?v=20261231e",
+      "filter": "brightness(1.02) contrast(1.03) saturate(1.04)",
+      "themeColor": "#3a6b9e",
+      "statusLabel": "晴空貓耳",
+      "live2dSkin": false,
+      "quote": {
+        "jp": "うぅ、日差しが強くて眩しいね……この猫耳カチューシャ、似合っているならずっと見ててもいいよ？",
+        "zh": "嗚，陽光好強好刺眼呢……如果覺得這副貓耳髮箍很適合我，要一直看著我也沒關係喔？"
+      }
+    },
+    {
+      "id": "silver_scale_bunny",
+      "name": "銀鱗兔女郎禮廳",
+      "subtitle": "銀色魚鱗鏤空・黑蕾絲網襪",
+      "image": "/images/wardrobe/silver_scale_bunny.webp?v=20261231e",
+      "filter": "brightness(1.01) contrast(1.03) saturate(1.04)",
+      "themeColor": "#4b4252",
+      "statusLabel": "羞怯兔女郎",
+      "live2dSkin": false,
+      "quote": {
+        "jp": "な、なんで私がこんな恥ずかしいバニー衣装を着なきゃいけないんだい……あんまりジロジロ見ないでくれよ。",
+        "zh": "為、為什麼我得穿上這麼令人害羞的兔女郎裝啊……不要一直盯著我看啦。"
+      }
+    },
+    {
+      "id": "checker_cafe_peace",
+      "name": "黑白棋盤格咖啡廳",
+      "subtitle": "鉚釘頸鍊・雙手比耶",
+      "image": "/images/wardrobe/checker_cafe_peace.webp?v=20261231e",
+      "filter": "brightness(1.01) contrast(1.03) saturate(1.04)",
+      "themeColor": "#34343a",
+      "statusLabel": "俏皮比耶",
+      "live2dSkin": false,
+      "quote": {
+        "jp": "イェイ！たまにはこういうロックで小悪魔っぽいコーデも悪くないだろう？写真、可愛く撮っておくれよ。",
+        "zh": "耶！偶爾換成這種帶點搖滾又小惡魔的黑白穿搭也不賴吧？照片要幫我拍可愛一點喔。"
+      }
+    },
+    {
+      "id": "fireplace_crimson_lounge",
+      "name": "壁爐暖火深紅綁帶",
+      "subtitle": "木屋火光・深紅腿環",
+      "image": "/images/wardrobe/fireplace_crimson_lounge.webp?v=20261231e",
+      "filter": "brightness(1.01) contrast(1.04) saturate(1.05)",
+      "themeColor": "#6b1d1c",
+      "statusLabel": "壁爐暖夜",
+      "live2dSkin": false,
+      "quote": {
+        "jp": "暖炉の火が温かくて気持ちいいね……外は寒いから、今夜はここで私とゆっくり温まっていこう？",
+        "zh": "壁爐的火光暖烘烘的好舒服呢……外面這麼冷，今晚就在這裡陪我一起慢慢取暖吧？"
+      }
+    },
+    {
+      "id": "ice_queen_throne",
+      "name": "冰雪王座結晶裙",
+      "subtitle": "藍白雪晶・高冷女王",
+      "image": "/images/wardrobe/ice_queen_throne.webp?v=20261231e",
+      "filter": "brightness(1.01) contrast(1.04) saturate(1.04)",
+      "themeColor": "#264a78",
+      "statusLabel": "冰霜王座",
+      "live2dSkin": false,
+      "quote": {
+        "jp": "おや、氷の玉座まで私に会いに来たのかい？……ふふ、その執着心、嫌いじゃないよ。",
+        "zh": "哎呀，居然特地來到冰雪王座見我嗎？……呵呵，你這份執著的心意，我可不討厭喔。"
+      }
+    },
+    {
+      "id": "seaside_sweater_coat",
+      "name": "海風長大衣白毛衣",
+      "subtitle": "碧海藍天・冰晶腰鏈",
+      "image": "/images/wardrobe/seaside_sweater_coat.webp?v=20261231e",
+      "filter": "brightness(1.02) contrast(1.03) saturate(1.04)",
+      "themeColor": "#2a577a",
+      "statusLabel": "海風漫步",
+      "live2dSkin": false,
+      "quote": {
+        "jp": "海風が心地いいね。遠くの水平線を眺めていると、新しい知識への好奇心がまた湧いてくるよ。",
+        "zh": "海風吹起來真舒服呢。望著遠方的海平線，對未知的好奇心又湧上心頭了喔。"
+      }
+    },
+    {
+      "id": "phantom_agent_pistol",
+      "name": "紫黑特務怪盜裝",
+      "subtitle": "回眸舉槍・披風黑絲",
+      "image": "/images/wardrobe/phantom_agent_pistol.webp?v=20261231e",
+      "filter": "brightness(1.01) contrast(1.04) saturate(1.05)",
+      "themeColor": "#252052",
+      "statusLabel": "怪盜特務",
+      "live2dSkin": false,
+      "quote": {
+        "jp": "動かないで、君のハートはもう私が狙い撃ちしているからね？……ふふ、観念して降参しなさい。",
+        "zh": "不許動，你的心已經被我鎖定瞄準囉？……呵呵，乖乖舉手投降吧。"
+      }
     }
   ]
 }

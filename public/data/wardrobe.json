@@ -315,6 +315,104 @@
         "jp": "ふふん、見ておくれよこの引き締まったライン！知性だけじゃなく鍛錬も抜かりないのが、私のすごいところさ。",
         "zh": "哼哼，快看看這漂亮的馬甲線！不只充滿知性，連體態鍛鍊都毫不馬虎，這才是我厲害的地方喔。"
       }
+    },
+    {
+      "id": "winter_street_call",
+      "name": "冬夜街頭通話",
+      "subtitle": "聖誕燈飾・毛領白大衣",
+      "image": "/images/wardrobe/winter_street_call.webp?v=20261231a",
+      "filter": "brightness(1.01) contrast(1.03) saturate(1.04)",
+      "themeColor": "#263554",
+      "statusLabel": "冬夜通話",
+      "live2dSkin": false,
+      "quote": {
+        "jp": "もう、こんな寒い夜に待たせるなんて……早く来てくれないと、凍えてしまいそうだよ。",
+        "zh": "真是的，這麼冷的冬天晚上居然讓我等……你再不快點過來，我都要被凍壞了啦。"
+      }
+    },
+    {
+      "id": "boxing_ring_spar",
+      "name": "擂台拳擊對練",
+      "subtitle": "高馬尾紅拳套・熱血揮拳",
+      "image": "/images/wardrobe/boxing_ring_spar.webp?v=20261231a",
+      "filter": "brightness(1.02) contrast(1.04) saturate(1.05)",
+      "themeColor": "#3a1e2e",
+      "statusLabel": "熱血揮拳",
+      "live2dSkin": false,
+      "quote": {
+        "jp": "そらっ、油断すると一発もらうよ！たまには頭脳だけじゃなく、身体を動かすのも悪くないね！",
+        "zh": "看招，大意的話可是會吃我一拳喔！偶爾不只動腦，好好活動身體也挺不錯的呢！"
+      }
+    },
+    {
+      "id": "sunny_cafe_date",
+      "name": "午後咖啡廳約會",
+      "subtitle": "純白一字領・溫柔托腮",
+      "image": "/images/wardrobe/sunny_cafe_date.webp?v=20261231a",
+      "filter": "brightness(1.02) contrast(1.02) saturate(1.04)",
+      "themeColor": "#8a684a",
+      "statusLabel": "午後約會",
+      "live2dSkin": false,
+      "quote": {
+        "jp": "ふふっ、陽だまりの中で君の話を聞くのは心地いいね。今日はどんな出来事があったのか教えておくれよ。",
+        "zh": "呵呵，在午後暖陽下聽你說話真舒服呢。快告訴我今天發生了什麼有趣的事吧。"
+      }
+    },
+    {
+      "id": "maid_tempura_soba",
+      "name": "女僕炸蝦蕎麥麵",
+      "subtitle": "廚房端碗・跨年美味",
+      "image": "/images/wardrobe/maid_tempura_soba.webp?v=20261231a",
+      "filter": "brightness(1.01) contrast(1.03) saturate(1.04)",
+      "themeColor": "#3b3c42",
+      "statusLabel": "熱騰騰上菜",
+      "live2dSkin": false,
+      "quote": {
+        "jp": "揚げたての海老天をのせてあげたよ。ほら、麺が伸びないうちに温かいうちに召し上がれ。",
+        "zh": "剛炸好的天婦羅炸蝦已經幫你擺上去囉。來，趁麵還沒爛之前快趁熱享用吧。"
+      }
+    },
+    {
+      "id": "harbor_crab_swimsuit",
+      "name": "漁港大紅蟹泳裝",
+      "subtitle": "夕陽碼頭・競泳驚喜",
+      "image": "/images/wardrobe/harbor_crab_swimsuit.webp?v=20261231a",
+      "filter": "brightness(1.02) contrast(1.03) saturate(1.05)",
+      "themeColor": "#7c3a2b",
+      "statusLabel": "海港收穫",
+      "live2dSkin": false,
+      "quote": {
+        "jp": "わっ、ちょっと見てくれよこの立派なカニ！……うわっ、ハサミを動かさないでくれ、くすぐったいってば！",
+        "zh": "哇，你快看這隻超大的紅螃蟹！……嗚哇，別亂動鉗子啦，會夾到我的啦！"
+      }
+    },
+    {
+      "id": "magical_witch_staff",
+      "name": "星夜魔法少女裝",
+      "subtitle": "紫金魔杖・黑絲蕾絲裙",
+      "image": "/images/wardrobe/magical_witch_staff.webp?v=20261231a",
+      "filter": "brightness(1.01) contrast(1.04) saturate(1.05)",
+      "themeColor": "#261d40",
+      "statusLabel": "星夜魔杖",
+      "live2dSkin": false,
+      "quote": {
+        "jp": "ふふん、星降る夜に現れた強欲の魔女様だよ。さあ、私にどんな願いを叶えてほしいのか言ってみな？",
+        "zh": "哼哼，在流星雨之夜現身的強欲魔女大人登場囉。來吧，想讓我幫你實現什麼願望呢？"
+      }
+    },
+    {
+      "id": "train_commute_uniform",
+      "name": "電車通勤水手服",
+      "subtitle": "夕陽車廂・藍格領結裙",
+      "image": "/images/wardrobe/train_commute_uniform.webp?v=20261231a",
+      "filter": "brightness(1.01) contrast(1.03) saturate(1.04)",
+      "themeColor": "#334563",
+      "statusLabel": "放學電車",
+      "live2dSkin": false,
+      "quote": {
+        "jp": "うぅ……夕方の電車ってこんなに混むんだね。ちょっと、はぐれないようにちゃんと私の手を握っていてよ。",
+        "zh": "嗚……傍晚的電車原來這麼擠呀。喂，為了不走散，要好好拉緊我的手喔。"
+      }
     }
   ]
 }

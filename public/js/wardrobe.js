@@ -9,7 +9,7 @@
   'use strict';
 
   const OUTFITS_URL = '/data/outfits.json';
-  const WARDROBE_URL = '/data/wardrobe.json?v=20261231a';
+  const WARDROBE_URL = '/data/wardrobe.json?v=20261231e';
   const SELECTED_OUTFIT_STORAGE_KEY = 'echidna_selected_outfits_v1';
   const ACTIVE_WARDROBE_STORAGE_KEY = 'echidna_active_wardrobe_id_v1';
 

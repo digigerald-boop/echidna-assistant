@@ -8,7 +8,7 @@
 (function () {
   'use strict';
 
-  const INDEX_URL = '/data/jp/index.json?v=20261231c';
+  const INDEX_URL = '/data/jp/index.json?v=20261231d';
   const CLASSROOM_BG_URL = '/images/jp/classroom_bg.webp';
   const TEACHER_SPRITE_URL = '/images/jp/echidna_teacher.webp';
   const STORAGE_KEY = 'echidna_jp_classroom_state_v1';

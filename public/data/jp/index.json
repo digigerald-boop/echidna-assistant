@@ -1,15 +1,15 @@
 {
-  "version": "1.3.0",
+  "version": "1.4.0",
   "updatedAt": "2026-12-31",
-  "totalPhrases": 463,
+  "totalPhrases": 563,
   "packs": [
     {
       "id": "01_travel_hotel",
       "title": "旅遊住宿",
-      "subtitle": "入住、行李、客房設施與退房",
+      "subtitle": "全新改版 200 句：自助入住、宅配、溫泉、除錯與交通",
       "icon": "🏨",
-      "file": "/data/jp/01_travel_hotel.json",
-      "count": 100,
+      "file": "/data/jp/01_travel_hotel.json?v=20261231d",
+      "count": 200,
       "tags": ["checkin", "luggage", "room", "cleaning", "facility", "trouble", "checkout", "transport"]
     },
     {
